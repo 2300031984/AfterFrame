@@ -66,6 +66,25 @@ test("studio reactions follow upload and export with reduced motion", async ({ p
   await expect(dialog.getByText("Yayyy!", { exact: true })).toBeVisible();
   await expect(dialog.getByRole("status")).toHaveCount(1);
   await expect(dialog.getByRole("status")).toContainText("Download started");
+
+  await page.evaluate(() => {
+    const toBlob = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (callback, type, quality) {
+      window.addEventListener("finish-test-export", () => {
+        toBlob.call(this, callback, type, quality);
+      }, { once: true });
+    };
+  });
+  const pendingDownload = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Download PNG" }).click();
+  await expect(exportFace).toHaveAttribute("data-mood", "working");
+  await dialog.getByRole("button", { name: "Close export dialog" }).click();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(exportFace).toHaveAttribute("data-mood", "happy");
+  await page.evaluate(() => window.dispatchEvent(new Event("finish-test-export")));
+  await pendingDownload;
+  await expect(exportFace).toHaveAttribute("data-mood", "happy");
+  await expect(dialog.getByText("Yayyy!", { exact: true })).toHaveCount(0);
 });
 
 test("the bottom companion greets new and returning visitors", async ({ page }) => {

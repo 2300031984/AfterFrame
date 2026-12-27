@@ -22,6 +22,7 @@ export function ExportActions({
   quality = 1,
   filename = buildDefaultFilename(doc, format, scale),
   showDownload = true,
+  onFeedback = reactMascot,
 }: {
   doc: EditorDocumentState;
   format?: ExportFormat;
@@ -29,6 +30,7 @@ export function ExportActions({
   quality?: number;
   filename?: string;
   showDownload?: boolean;
+  onFeedback?: typeof reactMascot;
 }) {
   const [busy, setBusy] = useState<"download" | "clipboard" | null>(null);
   const [status, setStatus] = useState("");
@@ -36,7 +38,7 @@ export function ExportActions({
 
   async function runExport(action: "download" | "clipboard") {
     if (busy) return;
-    reactMascot("working", { exporting: true });
+    onFeedback("working", { exporting: true });
     setBusy(action);
     setStatus("");
     setError("");
@@ -46,15 +48,15 @@ export function ExportActions({
         const targetName = normalizeExportFilename(filename, format);
         const blob = await encodeCompositionBlob(doc, format, scale, quality);
         triggerBlobDownload(blob, targetName);
-        reactMascot("excited", { message: "Yayyy!" });
+        onFeedback("excited", { message: "Yayyy!" });
         setStatus(`Download started: ${targetName} (${width} × ${height} px).`);
       } else {
         await copyCompositionToClipboard(doc, scale);
-        reactMascot("happy", { message: "Yayyy!" });
+        onFeedback("happy", { message: "Yayyy!" });
         setStatus(`Copied ${width} × ${height} px PNG to clipboard.`);
       }
     } catch (err) {
-      reactMascot("error", { message: "Oops! Try again?" });
+      onFeedback("error", { message: "Oops! Try again?" });
       setError(err instanceof Error ? err.message : "Export failed. Try again.");
     } finally {
       setBusy(null);

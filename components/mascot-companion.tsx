@@ -6,7 +6,7 @@ import { createContext, useContext, useLayoutEffect, useRef, useState, type CSSP
 import { MascotFace, type Mood, type Thought } from "./mascot";
 import styles from "./mascot.module.css";
 
-type Reaction = {
+export type Reaction = {
   mood: Mood;
   thought?: Thought;
   exporting?: boolean;
@@ -155,12 +155,12 @@ function Message({ text }: { text: string }) {
   );
 }
 
-export function MascotDecoration() {
-  const { reaction, paused } = useContext(MascotContext)!;
+export function MascotDecoration({ reaction: { mood, message } }: { reaction: Reaction }) {
+  const { paused } = useContext(MascotContext)!;
   return (
     <span aria-hidden="true" className={styles.exportFace} data-paused={paused}>
-      <MascotFace mood={reaction.mood} />
-      {reaction.message && <Message key={reaction.message} text={reaction.message} />}
+      <MascotFace mood={mood} />
+      {message && <Message key={message} text={message} />}
     </span>
   );
 }
