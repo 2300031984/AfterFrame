@@ -1,3 +1,4 @@
+import { DEFAULT_BAR_HEIGHT } from "../../studio/canvas-primitives";
 import { TWEET_RATIOS, type TweetCompositionSettings } from "./editor-state";
 import { postAttribution, postMetadata, type TweetPost } from "./post-data";
 
@@ -98,7 +99,7 @@ export function layoutTweetCard(
   const footer = metadata.length ? measure(TWEET_FONTS.metadata, metadata.join("   ·   ")) : [];
   const footerY = y + 26;
   if (footer.length) y = footerY + footer.length * 25;
-  const cardHeight = Math.ceil(y + inset);
+  const cardHeight = Math.ceil(y + inset + DEFAULT_BAR_HEIGHT);
   let width = cardWidth + settings.padding * 2;
   let height = cardHeight + settings.padding * 2;
   if (settings.ratio !== "auto") {
@@ -116,10 +117,6 @@ export function layoutTweetCard(
   };
 }
 
-export function getPreviewScale(dimensions: Dimensions, available: Dimensions, preferScrollable = false): number {
-  const widthScale = Math.min(1, available.width / dimensions.width);
-  const heightScale = available.height / dimensions.height;
-  // Tall posts keep their width and scroll when fitting their height would make text too small.
-  const tallPost = (preferScrollable || dimensions.height > dimensions.width) && heightScale < widthScale * 0.75;
-  return Math.max(0, tallPost ? widthScale : Math.min(widthScale, heightScale));
+export function getPreviewScale(dimensions: Dimensions, available: Dimensions): number {
+  return Math.min(1, available.width / dimensions.width, available.height / dimensions.height);
 }

@@ -1,4 +1,4 @@
-import { drawBackground, drawRoundedRect, getCompositionRasterSize } from "../../studio/canvas-primitives";
+import { DEFAULT_BAR_HEIGHT, drawTitleBar, drawBackground, drawRoundedRect, getCompositionRasterSize } from "../../studio/canvas-primitives";
 import { TWEET_RATIOS, type TweetCompositionSettings } from "./editor-state";
 import { layoutTweetCard, TWEET_AVATAR_SIZE, TWEET_FONTS, TWEET_LINE_HEIGHTS } from "./card-layout";
 import type { TweetAssets } from "./media";
@@ -59,6 +59,9 @@ export function renderTweetComposition(
   ctx.shadowBlur = 0;
   ctx.shadowOffsetY = 0;
   ctx.clip();
+
+  drawTitleBar(ctx, 0, 0, layout.cardWidth, DEFAULT_BAR_HEIGHT, { controls: true });
+  ctx.translate(0, DEFAULT_BAR_HEIGHT);
 
   const { inset } = layout;
   ctx.save();

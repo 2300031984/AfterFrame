@@ -637,7 +637,7 @@ test("wide 2× exports use the effective dimensions in the options, filename, fe
   const png = await readFile((await download.path())!);
   expect(download.suggestedFilename()).toBe("afterframe-wide-8192x369.png");
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([8192, 369]);
-  await expect(dialog.getByRole("status")).toContainText("Download started: afterframe-wide-8192x369.png (8192 × 369 px).");
+  await expect(dialog.getByRole("status")).toContainText("Download started");
   await expect(dialog.getByRole("button", { name: "1× (5064 × 228)" })).toBeVisible();
 });
 
@@ -656,7 +656,7 @@ test("direct Copy PNG uses 1× defaults and writes a decodable PNG to the clipbo
   await expect(page.getByRole("main").getByRole("button", { name: "Download PNG" })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Copy PNG" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Copied" })).toHaveText("Copied 704 × 450 px PNG to clipboard.");
+  await expect(page.getByRole("status").filter({ hasText: "Copied" })).toHaveText("Copied");
   const clipboard = await page.evaluate(async () => {
     const [item] = await navigator.clipboard.read();
     const blob = await item.getType("image/png");

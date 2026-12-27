@@ -4,6 +4,7 @@ export interface TweetAssets {
   avatar: HTMLImageElement | null;
   media: HTMLImageElement[];
   failed: boolean;
+  avatarFailed?: boolean;
 }
 
 const ALLOWED_EXTERNAL_MEDIA_HOSTS = new Set([
@@ -72,18 +73,18 @@ async function loadTweetImage(src: string, signal: AbortSignal): Promise<HTMLIma
 
 export function createLocalImageCache() {
   const controller = new AbortController();
-  const images = new Map<string, Promise<HTMLImageElement>>();
+  const images = new Map<string, HTMLImageElement>();
   return {
-    load(src: string) {
-      let pending = images.get(src);
-      if (!pending) {
-        pending = loadTweetImage(src, controller.signal).catch(error => {
-          images.delete(src);
-          throw error;
-        });
-        images.set(src, pending);
-      }
-      return pending;
+    async load(src: string, signal = controller.signal) {
+      const active = AbortSignal.any([signal, controller.signal]);
+      active.throwIfAborted();
+      const cached = images.get(src);
+      if (cached) return cached;
+      const image = await loadTweetImage(src, active);
+      active.throwIfAborted();
+      if (images.size >= 8) images.delete(images.keys().next().value!);
+      images.set(src, image);
+      return image;
     },
     dispose() {
       controller.abort();
@@ -95,17 +96,18 @@ export function createLocalImageCache() {
 export async function decodeTweetAssets(
   post: TweetPost,
   signal: AbortSignal,
-  load: (src: string) => Promise<HTMLImageElement> = src => loadTweetImage(src, signal),
+  load: (src: string, signal: AbortSignal) => Promise<HTMLImageElement> = loadTweetImage,
 ): Promise<TweetAssets> {
-  const avatar = post.author.avatarSrc ? load(post.author.avatarSrc) : Promise.resolve(null);
+  const avatar = post.author.avatarSrc ? load(post.author.avatarSrc, signal) : Promise.resolve(null);
   const [avatarResult, ...mediaResults] = await Promise.allSettled([
     avatar,
-    ...(post.media ?? []).map(media => load(media.src)),
+    ...(post.media ?? []).map(media => load(media.src, signal)),
   ]);
   signal.throwIfAborted();
   return {
     avatar: avatarResult.status === "fulfilled" ? avatarResult.value : null,
     media: mediaResults.flatMap(result => result.status === "fulfilled" && result.value ? [result.value] : []),
-    failed: avatarResult.status === "rejected" || mediaResults.some(result => result.status === "rejected"),
+    avatarFailed: avatarResult.status === "rejected",
+    failed: mediaResults.some(result => result.status === "rejected"),
   };
 }

@@ -68,10 +68,10 @@ describe("Tweet Studio model and layout", () => {
   it("fits the preview without changing logical dimensions and allows long posts to scroll", () => {
     expect(getPreviewScale({ width: 864, height: 432 }, { width: 432, height: 500 })).toBe(0.5);
     expect(getPreviewScale({ width: 864, height: 432 }, { width: 900, height: 390 })).toBeCloseTo(390 / 432);
-    expect(getPreviewScale({ width: 864, height: 1600 }, { width: 432, height: 300 })).toBe(0.5);
+    expect(getPreviewScale({ width: 864, height: 1600 }, { width: 432, height: 300 })).toBeCloseTo(300 / 1600);
     expect(getPreviewScale({ width: 864, height: 432 }, { width: 1200, height: 700 })).toBe(1);
     expect(getPreviewScale({ width: 864, height: 432 }, { width: 844, height: 180 })).toBeCloseTo(180 / 432);
-    expect(getPreviewScale({ width: 912, height: 909 }, { width: 844, height: 180 }, true)).toBeCloseTo(844 / 912);
+    expect(getPreviewScale({ width: 912, height: 909 }, { width: 844, height: 180 })).toBeCloseTo(180 / 909);
   });
 });
 

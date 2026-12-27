@@ -13,7 +13,7 @@
 | Tool | Status | What you can do |
 | --- | --- | --- |
 | Screenshot Studio | Available | Style screenshots with window frames, backgrounds and layouts. Crop, rotate, adjust, redact and export. |
-| Tweet Studio | Experimental | Customize local post samples, preview cards with media and export PNG or JPEG. Live post retrieval remains experimental and is disabled by default in production. |
+| Tweet Studio | Experimental | Load a public X post with up to four photos. Customize the card and export PNG or JPEG. |
 
 ### Screenshot Studio features
 

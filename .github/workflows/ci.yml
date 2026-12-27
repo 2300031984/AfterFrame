@@ -34,6 +34,10 @@ jobs:
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
+      - name: Build with Tweet Studio retrieval enabled
+        run: NEXT_PUBLIC_ENABLE_EXPERIMENTAL_TWEET_RETRIEVAL=true pnpm build
+      - name: Test mocked Tweet Studio retrieval
+        run: NEXT_PUBLIC_ENABLE_EXPERIMENTAL_TWEET_RETRIEVAL=true pnpm test:e2e tests/browser/tweet.spec.ts -g 'changing the URL|rejects a wrong post|customization renders|fits all requested widths'
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

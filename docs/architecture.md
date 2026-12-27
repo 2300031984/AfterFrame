@@ -14,7 +14,7 @@ Afterframe is a Next.js App Router application. React client components handle e
 
 `app/tools/tweet/workspace.tsx` manages post and composition state from `editor-state.ts`. `card-layout.ts` measures the post and `renderer.ts` draws it using local or decoded media from `media.ts`. `export-utils.ts` handles PNG/JPEG export. `retrieval-provider.ts` abstracts optional retrieval, implemented in `fxembed-provider.ts`; `url-parser.ts` validates supported post URLs. Local sample posts live in `sample-posts.ts`.
 
-Production retrieval is disabled unless `NEXT_PUBLIC_ENABLE_EXPERIMENTAL_TWEET_RETRIEVAL=true` was set at build time. Development permits experimental retrieval. Tweet Studio is marked noindex and absent from the sitemap.
+Set `NEXT_PUBLIC_ENABLE_EXPERIMENTAL_TWEET_RETRIEVAL=false` at build time to disable production retrieval. Development permits experimental retrieval. Tweet Studio is marked noindex and absent from the sitemap.
 
 ## Shared code and tests
 

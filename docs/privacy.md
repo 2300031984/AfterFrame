@@ -6,6 +6,6 @@ Solid redaction replaces source pixels in the rendering pipeline and is applied 
 
 The website requests bundled assets and framework-optimized images. Vercel Analytics is enabled on production Vercel builds; self-hosted and local builds omit its integration by default. The website also contains outbound sponsorship and social links.
 
-Tweet Studio's local samples can be edited without retrieving real posts. Experimental live retrieval sends a validated public post identifier to FxEmbed and may fetch remote media. This is disabled by default in production and enabled in development. Enabling it can expose request metadata to external providers. Review their terms and privacy practices separately.
+Tweet Studio's local samples can be edited without retrieving real posts. Experimental live retrieval sends a validated public post identifier to FxEmbed and may fetch remote media. Retrieval runs only on submission. Set NEXT_PUBLIC_ENABLE_EXPERIMENTAL_TWEET_RETRIEVAL=false at build time to disable it in production. Enabling it can expose request metadata to external providers. Review their terms and privacy practices separately.
 
 This page describes the application’s technical behavior. Browser extensions, operating-system clipboard handling and the user’s later sharing of exported files are outside the application’s control.

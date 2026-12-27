@@ -112,8 +112,8 @@ export async function encodeTweetExportBlob(
   if (!TWEET_EXPORT_FORMATS.includes(format)) {
     throw new Error(`Unsupported export format: ${String(format).toUpperCase()}.`);
   }
-  if (snapshot.assets.failed) {
-    throw new Error("Some post media could not be loaded for export. Reload the sample and try again.");
+  if (snapshot.settings.showMedia && snapshot.assets.failed) {
+    throw new Error("Some post media could not be loaded for export. Hide attached media or reload the post.");
   }
   const budget = validateTweetExportBudget(snapshot.logicalDimensions, snapshot.settings.ratio, scale);
   if (!budget.ok) {

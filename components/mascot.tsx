@@ -49,7 +49,7 @@ export function MascotFace({ mood, thought, gaze }: {
         <path className={styles.bulb} d="M18 24V21C10 9 34 9 26 21V24ZM19 28H25M22 5V8M10 10L13 12M34 10L31 12"/>
         {thought && (
           <g className={styles.cloud}>
-            <path fill="var(--color-surface)" d="M7 25C2 22 2 15 9 13C10 6 18 4 23 8C31 3 38 9 38 15C45 21 38 29 32 28C26 33 19 30 17 28C12 31 8 29 7 25Z"/>
+            <path d="M7 25C2 22 2 15 9 13C10 6 18 4 23 8C31 3 38 9 38 15C45 21 38 29 32 28C26 33 19 30 17 28C12 31 8 29 7 25Z"/>
             <circle cx="5" cy="33" r="2"/>
             <circle cx="1" cy="38" r="1"/>
             <path transform="translate(12 8) scale(.85)" d={icons[thought]}/>

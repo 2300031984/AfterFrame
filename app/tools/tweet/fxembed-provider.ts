@@ -79,7 +79,10 @@ export function normalizeFxEmbedResponse(payload: unknown, requestedId: string):
     );
   }
 
-  const id = asString(tweet.id) ?? requestedId;
+  const id = tweet.id;
+  if (typeof id !== "string" || !/^[0-9]{1,25}$/.test(id) || /^0+$/.test(id) || id !== requestedId) {
+    throw new TweetRetrievalError("invalid_response", "The provider returned a different post.");
+  }
   const username = asString(tweet.author.screen_name) ?? "unknown";
   const displayName = asString(tweet.author.name) ?? username;
   const avatarSrc = asHttpsUrl(tweet.author.avatar_url);
@@ -95,17 +98,21 @@ export function normalizeFxEmbedResponse(payload: unknown, requestedId: string):
   let verification: TweetPost["author"]["verification"] = null;
   if (isRecord(tweet.author.verification)) {
     verification = {
-      verified: Boolean(tweet.author.verification.verified),
+      verified: tweet.author.verification.verified === true,
       type: asString(tweet.author.verification.type),
     };
   }
 
   const photos: PostMedia[] = [];
   if (mediaObj && Array.isArray(mediaObj.photos)) {
+    if (mediaObj.photos.length > 4) {
+      throw new TweetRetrievalError("unsupported_post", "Up to four photos are supported.");
+    }
     for (const item of mediaObj.photos) {
-      if (!isRecord(item)) continue;
-      const src = asHttpsUrl(item.url);
-      if (!src) continue;
+      const src = isRecord(item) ? asHttpsUrl(item.url) : null;
+      if (!src || !isRecord(item)) {
+        throw new TweetRetrievalError("invalid_response", "A post photo has an invalid URL.");
+      }
       photos.push({
         src,
         alt: typeof item.altText === "string" ? item.altText : "",

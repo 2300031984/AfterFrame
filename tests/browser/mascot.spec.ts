@@ -53,7 +53,9 @@ test("studio reactions follow upload and export with reduced motion", async ({ p
   await expect.poll(async () => {
     const box = (await cloud.boundingBox())!;
     const mascot = (await face.boundingBox())!;
-    return box.x + box.width <= mascot.x && box.y >= mascot.y && box.y + box.height <= mascot.y + mascot.height;
+    const center = mascot.x + mascot.width / 2;
+    return box.y + box.height <= mascot.y && box.x <= center && center <= box.x + box.width
+      && box.x >= 0 && box.x + box.width <= 390;
   }).toBe(true);
   await page.getByRole("button", { name: "Export", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Export image" });
@@ -111,4 +113,32 @@ test("eyes follow the pointer and settle when motion is reduced", async ({ page 
   await expect(gaze).toHaveCSS("transform", "none");
   await page.mouse.move(20, 20);
   await expect(gaze).toHaveCSS("transform", "none");
+});
+
+test("Tweet Studio keeps Moo clear of the dock after restore, drag and resize", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => localStorage.setItem("mascot-position", "0.5"));
+  await page.goto("/tools/tweet");
+  const moo = page.getByRole("button", { name: "Dismiss mascot message" });
+  const dock = page.getByRole("group", { name: "Composition customization" });
+  const clear = async () => {
+    const m = (await moo.boundingBox())!;
+    const d = (await dock.boundingBox())!;
+    return m.x + m.width <= d.x || m.x >= d.x + d.width ||
+      m.y + m.height <= d.y || m.y >= d.y + d.height;
+  };
+  await expect.poll(clear).toBe(true);
+  const m = (await moo.boundingBox())!;
+  await page.mouse.move(m.x + m.width / 2, m.y + m.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(720, m.y + m.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(clear).toBe(true);
+  for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 1024, height: 768 }]) {
+    await page.setViewportSize(viewport);
+    await expect(moo).toBeInViewport();
+    await expect.poll(clear).toBe(true);
+  }
+  await page.getByRole("button", { name: "Choose background" }).click();
+  await expect(page.getByRole("dialog", { name: "Background picker" })).toBeVisible();
 });

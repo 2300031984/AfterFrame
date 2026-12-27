@@ -1,5 +1,5 @@
 .hero {
-  --hero-ivory: #fff9ef;
+  --hero-ivory: var(--brand-white);
   min-height: 100svh;
 }
 
@@ -205,14 +205,14 @@
   transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.actions a {
+.actions a:global(.button) {
   min-height: 48px;
   background: var(--hero-ivory);
   color: #28242b;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .actions a:hover { background: #f5e6d0; transform: none; }
+  .actions a:global(.button):hover { background: #fff; transform: none; }
   .ctaBeam:hover { transform: translateY(-1px); }
 }
 

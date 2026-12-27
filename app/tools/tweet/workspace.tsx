@@ -14,7 +14,7 @@ import studioStyles from "../../studio/workspace.module.css";
 import { createTweetEditorState } from "./editor-state";
 import { getPreviewScale, type Dimensions } from "./card-layout";
 import { createLocalImageCache, decodeTweetAssets } from "./media";
-import { postAttribution, postMetadata } from "./post-data";
+import { postAttribution, postMetadata, type TweetPost } from "./post-data";
 import { loadTweetFonts, renderTweetComposition } from "./renderer";
 import styles from "./workspace.module.css";
 import { CustomizationDock, SecondarySettingsMenu } from "./customization-dock";
@@ -26,6 +26,7 @@ import {
   retrieveTweetPost,
   TweetRetrievalError,
 } from "./retrieval-provider";
+import { LiquidButton } from "./liquid-button";
 import { LOCAL_SAMPLES } from "./sample-posts";
 import { parseTweetPostUrl } from "./url-parser";
 
@@ -47,19 +48,22 @@ export function TweetWorkspace() {
   const [editor, setEditor] = useState(createTweetEditorState);
   const { post, composition, urlInput } = editor;
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const previewAreaRef = useRef<HTMLDivElement>(null);
   const dimensionsRef = useRef<HTMLDivElement>(null);
   const [dimensions, setDimensions] = useState<Dimensions | null>(null);
+  const [actualSize, setActualSize] = useState(false);
   const [available, setAvailable] = useState<Dimensions>({ width: 864, height: 480 });
   const [renderError, setRenderError] = useState("");
   const cacheRef = useRef<ReturnType<typeof createLocalImageCache> | null>(null);
   const [renderedBackground, setRenderedBackground] = useState("");
   const [renderScale, setRenderScale] = useState(1);
   const [deviceScale, setDeviceScale] = useState(1);
-  const [exportSnapshot, setExportSnapshot] = useState<TweetExportSnapshot | null>(null);
+  const [exportSnapshot, setExportSnapshot] = useState<(TweetExportSnapshot & { preview: HTMLCanvasElement }) | null>(null);
   const resolvedArtworkRef = useRef<{ url: string; image: HTMLImageElement } | null>(null);
 
+  const [rendered, setRendered] = useState<Pick<typeof editor, "post" | "composition"> | null>(null);
   const retrievalEnabled = isTweetRetrievalEnabled();
   const [retrievalState, setRetrievalState] = useState<
     "idle" | "validating" | "loading" | "decoding" | "ready" | "error"
@@ -104,6 +108,23 @@ export function TweetWorkspace() {
     };
   }, []);
 
+  function resetRetrieval() {
+    retrievalAbortRef.current?.abort();
+    setRetrievalState("idle");
+    setRetrievalError("");
+  }
+
+  function selectPost(nextPost: TweetPost) {
+    setActualSize(false);
+    resetRetrieval();
+    setEditor(previous => ({
+      ...previous,
+      post: nextPost,
+      urlInput: "",
+      composition: { ...previous.composition, showMedia: true },
+    }));
+  }
+
   async function handleRetrievePost(rawUrl = urlInput) {
     if (!retrievalEnabled) return;
     retrievalAbortRef.current?.abort();
@@ -144,7 +165,8 @@ export function TweetWorkspace() {
       preparedPostRef.current = nextPost;
       setPrepared({ post: nextPost, assets });
       reactMascot("excited", { message: "Yayyy! Post ready!" });
-      setEditor(previous => ({ ...previous, post: nextPost }));
+      setActualSize(false);
+      setEditor(previous => ({ ...previous, post: nextPost, composition: { ...previous.composition, showMedia: true } }));
       setRetrievalState("ready");
     } catch (error) {
       if (controller.signal.aborted || seq !== requestSeqRef.current) return;
@@ -176,7 +198,7 @@ export function TweetWorkspace() {
           setPrepared({ post, assets });
         }
       })
-      .catch(() => { if (!controller.signal.aborted) setRenderError("The sample preview could not be rendered. Reload to try again."); });
+      .catch(() => { if (!controller.signal.aborted) setRenderError("The preview could not be rendered. Reload to try again."); });
     return () => controller.abort();
   }, [post]);
 
@@ -215,6 +237,7 @@ export function TweetWorkspace() {
             const result = renderTweetComposition(canvas, post, {
               ...composition, background: { ...composition.background, image },
             }, prepared.assets, { scale: deviceScale, maxSide: Math.min(3600, 1800 * deviceScale) });
+            setRendered({ post, composition });
             setDimensions({ width: result.width, height: result.height });
             setRenderedBackground(composition.background.type);
             setRenderScale(result.rasterScale);
@@ -226,7 +249,7 @@ export function TweetWorkspace() {
                 : "",
             );
           } catch {
-            setRenderError("The sample preview could not be rendered. Reload to try again.");
+            setRenderError("The preview could not be rendered. Reload to try again.");
           }
         });
       } catch {
@@ -240,20 +263,33 @@ export function TweetWorkspace() {
     };
   }, [post, composition, prepared, deviceScale]);
 
-  const scale = dimensions ? getPreviewScale(dimensions, available, composition.ratio === "auto" && dimensions.height >= dimensions.width * 0.8) : 0;
-  const smallText = composition.ratio !== "auto" && scale * 25 < 12;
+  const loading = retrievalState === "validating" || retrievalState === "loading" || retrievalState === "decoding";
+  const previewReady = prepared?.post === post && rendered?.post === post && rendered.composition === composition;
+  const enteredPost = parseTweetPostUrl(urlInput);
+  const urlPending = post.source.kind === "retrieved" && (!enteredPost.ok || enteredPost.postId !== post.id);
+  const canExport = previewReady && !loading && !urlPending && !(composition.showMedia && prepared?.assets.failed);
+  const fittedScale = dimensions ? getPreviewScale(dimensions, available) : 0;
+  const scale = actualSize ? 1 : fittedScale;
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || !actualSize) return;
+    stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) / 2;
+  }, [actualSize]);
+  useEffect(() => {
+    stageRef.current?.scrollTo(0, 0);
+  }, [post, composition.ratio, composition.padding]);
   return (
-    <div id={studioThemeRoot} className={`${studioStyles.workspace} ${styles.root}`} ref={initializeTheme} suppressHydrationWarning>
+    <div id={studioThemeRoot} className={`${studioStyles.workspace} ${studioStyles.studioPage} ${styles.root}`} ref={initializeTheme} suppressHydrationWarning>
       <a href="#tweet-canvas" className={studioStyles.skipLink}>Skip to preview</a>
       <header className={`${studioStyles.toolbar} ${styles.toolbar}`}>
-        <nav className={styles.identity} aria-label="Tweet Studio navigation">
-          <Link href="/" prefetch={false} className={studioStyles.wordmark} aria-label="Back to Afterframe">
-            <BrandMark /><span>{brand.wordmark}</span>
+        <nav className={studioStyles.studioIdentity} aria-label="Tweet Studio navigation">
+          <Link href="/tools" prefetch={false} className={studioStyles.wordmark} aria-label="Back to Tools" title="Back to Tools">
+            <BrandMark />
           </Link>
-          <span className={studioStyles.identityDivider} aria-hidden="true">/</span>
-          <Link href="/tools" prefetch={false} className={studioStyles.toolsLink} aria-label="Back to Image Studio">Tools</Link>
-          <span className={studioStyles.identityDivider} aria-hidden="true">/</span>
           <h1>Tweet Studio</h1>
+          <Link href="/" prefetch={false} className={studioStyles.studioByline} aria-label="Back to Afterframe">
+            by {brand.wordmark}
+          </Link>
         </nav>
         <div className={`${studioStyles.actions} ${styles.actions}`}>
           <ThemeToggle />
@@ -262,25 +298,26 @@ export function TweetWorkspace() {
             postId={post.id}
             onChange={(next) => {
               reactMascot("working", { thought: next.ratio !== composition.ratio ? "output" : "text" });
+              if (next.ratio !== composition.ratio) setActualSize(false);
               setEditor((previous) => ({ ...previous, composition: next }));
             }}
             onSelectSample={(sampleId) => {
               const sample = LOCAL_SAMPLES.find((item) => item.post.id === sampleId);
               if (sample) {
                 reactMascot("working", { thought: "quotes" });
-                setEditor((previous) => ({ ...previous, post: sample.post }));
+                selectPost(sample.post);
               }
             }}
           />
           <Button
-            className={studioStyles.export}
-            disabled={!dimensions || prepared?.post !== post}
+            className={`${studioStyles.export} ${styles.export}`}
+            disabled={!dimensions || !canExport}
             aria-haspopup="dialog"
             title={dimensions ? "Export image" : "Preparing preview…"}
             onPointerEnter={preloadTweetExport}
             onFocus={preloadTweetExport}
             onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
-              if (!dimensions || !prepared || prepared.post !== post) return;
+              if (!dimensions || !prepared || !canExport || !canvasRef.current) return;
               event.currentTarget.focus();
               const cachedArtwork =
                 composition.background.type === "artwork" &&
@@ -289,6 +326,7 @@ export function TweetWorkspace() {
                   : null;
               reactMascot("happy");
               setExportSnapshot({
+                preview: canvasRef.current,
                 post,
                 settings: {
                   ...composition,
@@ -308,51 +346,40 @@ export function TweetWorkspace() {
       </header>
       <main className={styles.main}>
         <div className={styles.inputArea}>
-          <form
-            className={styles.urlGroup}
-            onSubmit={(event) => {
-              event.preventDefault();
-              void handleRetrievePost();
-            }}
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 13a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-2 2m3 5a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l2-2" /></svg>
-            <input
-              type="url"
-              aria-label="X post URL"
-              aria-describedby="retrieval-status"
-              placeholder="Paste a link to an X post..."
-              value={urlInput}
-              onChange={(event) => {
-                const next = event.target.value;
-                setEditor(previous => ({ ...previous, urlInput: next }));
-                if (retrievalState === "error") {
-                  setRetrievalState("idle");
-                  setRetrievalError("");
-                }
+          {retrievalEnabled && <form
+              noValidate
+              className={styles.postActions}
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handleRetrievePost();
               }}
-            />
-            <Button
-              type="submit"
-              className={styles.load}
-              disabled={
-                !retrievalEnabled ||
-                !urlInput.trim() ||
-                retrievalState === "validating" ||
-                retrievalState === "loading" ||
-                retrievalState === "decoding"
-              }
-              aria-describedby="retrieval-status"
             >
-              {retrievalState === "loading"
-                ? "Loading…"
-                : retrievalState === "decoding"
-                  ? "Preparing…"
-                  : "Load post"}
-            </Button>
-          </form>
+              <div className={styles.urlGroup}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 13a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-2 2m3 5a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l2-2" /></svg>
+                <input
+                  type="url"
+                  aria-label="X post URL"
+                  aria-describedby="retrieval-status"
+                  placeholder="Paste a link to an X post..."
+                  value={urlInput}
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    setEditor(previous => ({ ...previous, urlInput: next }));
+                    resetRetrieval();
+                  }}
+                />
+              </div>
+              <LiquidButton disabled={!urlInput.trim() || loading}>
+                {retrievalState === "loading"
+                  ? "Loading…"
+                  : retrievalState === "decoding"
+                    ? "Preparing…"
+                    : "Load post"}
+              </LiquidButton>
+            </form>}
           {retrievalError ? (
             <p id="retrieval-status" role="alert" className={styles.error}>
-              {retrievalError}{" "}
+              {retrievalError} Showing {postAttribution(post).toLowerCase()}.{" "}
               {retrievalRetryable && (
                 <button
                   type="button"
@@ -366,20 +393,25 @@ export function TweetWorkspace() {
           ) : (
             <p id="retrieval-status" role="status" className={styles.status}>
               {retrievalState === "loading"
-                ? "Retrieving post from FxEmbed…"
+                ? "Retrieving post from X…"
                 : retrievalState === "decoding"
                   ? "Decoding post media…"
-                  : retrievalEnabled
-                    ? "Experimental local retrieval active (sends post ID to api.fxtwitter.com)."
-                    : "Showing a local sample. Loading X posts is currently unavailable."}
+                  : post.source.kind === "retrieved"
+                    ? `Showing @${post.author.username} · ${urlPending ? "Load the new URL to export." : "X post"}`
+                    : retrievalEnabled
+                      ? "Public text or photo posts only."
+                      : "Link loading is disabled. Choose a sample in More settings."}
             </p>
           )}
         </div>
         <div ref={previewAreaRef} className={styles.previewArea}>
-          <div id="tweet-canvas" ref={stageRef} className={styles.stage} tabIndex={0} aria-label="Composition preview">
+          <div id="tweet-canvas" ref={stageRef} className={styles.stage} data-zoomed={actualSize} tabIndex={0} aria-label="Composition preview">
             <figure className={styles.preview} style={dimensions && scale ? { width: dimensions.width * scale } : undefined}>
-              <canvas style={dimensions ? { aspectRatio: `${dimensions.width} / ${dimensions.height}` } : undefined} className={renderedBackground === "transparent" ? styles.checker : undefined} ref={canvasRef} data-testid="tweet-render-canvas" aria-hidden="true" hidden={!dimensions} />
-              {!dimensions && !renderError && <p role="status" className={styles.status}>Preparing sample preview…</p>}
+              <canvas style={dimensions ? { aspectRatio: `${dimensions.width} / ${dimensions.height}` } : undefined} className={renderedBackground === "transparent" ? styles.checker : undefined} ref={canvasRef} data-testid="tweet-render-canvas" aria-hidden="true" hidden={!dimensions || rendered?.post !== post} />
+              {!dimensions && !renderError && <p role="status" className={styles.status}>Preparing preview…</p>}
+              {prepared?.post === post && prepared.assets.avatarFailed && (
+                <p role="status" className={styles.status}>Avatar unavailable. Using a placeholder.</p>
+              )}
               {renderError && (
                 <p role="alert" className={styles.error}>
                   {renderError}{" "}
@@ -409,17 +441,35 @@ export function TweetWorkspace() {
             </figure>
           </div>
           <div ref={dimensionsRef} data-testid="tweet-composition-dimensions" className={styles.dimensions}>
-            {dimensions && <>{dimensions.width} × {dimensions.height} px{renderScale < 0.999 && " · scaled preview"}{smallText && <p>Text may appear small at this ratio. Choose Auto for a larger preview.</p>}{!composition.showMedia && !!post.media?.length && <p>Media hidden · partial representation of the post.</p>}</>}
+            {dimensions && (
+              <>
+                {dimensions.width} × {dimensions.height} px
+                {renderScale < 0.999 && " · scaled preview"}
+                {(fittedScale < 1 || actualSize) && (
+                  <button
+                    type="button"
+                    className={styles.zoom}
+                    aria-controls="tweet-canvas"
+                    aria-label={actualSize ? "Fit preview" : "View at 100%"}
+                    onClick={() => setActualSize(!actualSize)}
+                  >
+                    {actualSize ? "Fit" : "100%"}
+                  </button>
+                )}
+                {!composition.showMedia && !!post.media?.length && <p>Media hidden · partial representation of the post.</p>}
+              </>
+            )}
           </div>
         </div>
         <div className={styles.controls}>
-          <CustomizationDock settings={composition} onChange={next => {
+          <CustomizationDock dockRef={dockRef} settings={composition} onChange={next => {
             reactMascot("working", { thought: next.background !== composition.background ? "background" : "tweet" });
+            if (next.padding !== composition.padding) setActualSize(false);
             setEditor(previous => ({ ...previous, composition: next }));
           }} />
         </div>
       </main>
-      <Companion />
+      <Companion dockRef={dockRef} />
       {exportSnapshot && (
         <TweetExportDialog
           snapshot={exportSnapshot}

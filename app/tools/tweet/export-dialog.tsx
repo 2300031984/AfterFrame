@@ -2,7 +2,8 @@
 
 import { MascotDecoration, reactMascot } from "../../../components/mascot-companion";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { useExportFeedback } from "../../studio/export-actions";
 import studioStyles from "../../studio/workspace.module.css";
 import {
   buildTweetDefaultFilename,
@@ -19,10 +20,9 @@ import {
   type TweetExportScale,
   type TweetExportSnapshot,
 } from "./export-utils";
-import { renderTweetComposition } from "./renderer";
 
 interface TweetExportDialogProps {
-  snapshot: TweetExportSnapshot;
+  snapshot: TweetExportSnapshot & { preview: HTMLCanvasElement };
   loadArtwork?: (src: string) => Promise<HTMLImageElement>;
   onClose: () => void;
 }
@@ -33,7 +33,7 @@ export function TweetExportDialog({ snapshot, loadArtwork, onClose }: TweetExpor
   const [quality, setQuality] = useState(DEFAULT_JPEG_QUALITY);
   const [customFilename, setCustomFilename] = useState<string | null>(null);
   const [busy, setBusy] = useState<"download" | "clipboard" | null>(null);
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useExportFeedback();
   const [error, setError] = useState("");
 
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -43,18 +43,21 @@ export function TweetExportDialog({ snapshot, loadArtwork, onClose }: TweetExpor
   const budget = validateTweetExportBudget(snapshot.logicalDimensions, snapshot.settings.ratio, scale);
   const filename = customFilename ?? buildTweetDefaultFilename(snapshot.post, format);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const canvas = previewCanvasRef.current;
     if (!canvas) return;
-    try {
-      renderTweetComposition(canvas, snapshot.post, snapshot.settings, snapshot.assets, {
-        scale: 1,
-        maxSide: 960,
-        fillTransparentWith: format === "jpeg" ? "#ffffff" : undefined,
-      });
-    } catch {
-      // Errors on missing/failed assets are surfaced on export action.
+    const source = snapshot.preview;
+    const scale = Math.min(1, 960 / Math.max(source.width, source.height));
+    canvas.width = Math.max(1, Math.round(source.width * scale));
+    canvas.height = Math.max(1, Math.round(source.height * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    if (format === "jpeg") {
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
     return () => {
       canvas.width = 0;
       canvas.height = 0;
@@ -84,11 +87,11 @@ export function TweetExportDialog({ snapshot, loadArtwork, onClose }: TweetExpor
         const blob = await encodeTweetExportBlob(snapshot, format, scale, quality, loadArtwork);
         triggerBlobDownload(blob, targetName);
         reactMascot("excited", { message: "Yayyy!" });
-        setStatus(`Download started: ${targetName} (${budget.width} × ${budget.height} px).`);
+        setStatus("Download started");
       } else {
         await copyTweetToClipboard(snapshot, scale, loadArtwork);
         reactMascot("happy", { message: "Yayyy!" });
-        setStatus(`Copied ${budget.width} × ${budget.height} px PNG to clipboard.`);
+        setStatus("Copied");
       }
     } catch (err) {
       reactMascot("error", { message: "Oops! Try again?" });
@@ -147,7 +150,7 @@ export function TweetExportDialog({ snapshot, loadArtwork, onClose }: TweetExpor
             className={studioStyles.exportPreviewStage}
             data-transparent={snapshot.settings.background.type === "transparent" && format !== "jpeg"}
           >
-            <canvas ref={previewCanvasRef} className={studioStyles.exportPreviewCanvas} aria-hidden="true" />
+            <canvas ref={previewCanvasRef} className={studioStyles.exportPreviewCanvas} data-testid="tweet-export-preview" aria-hidden="true" />
           </div>
         </div>
 
@@ -252,21 +255,23 @@ export function TweetExportDialog({ snapshot, loadArtwork, onClose }: TweetExpor
               className={studioStyles.primaryAction}
               disabled={!budget.ok}
               aria-disabled={busy !== null || !budget.ok}
-              onClick={() => void runExport("download")}
+              aria-label={`Download ${format.toUpperCase()}`}
+            onClick={() => void runExport("download")}
             >
-              {busy === "download" ? "Preparing…" : `Download ${format.toUpperCase()}`}
+              {busy === "download" ? "Preparing…" : status === "Download started" ? "Started" : `Download ${format.toUpperCase()}`}
             </button>
             <button
               type="button"
               className={studioStyles.secondaryAction}
               disabled={!budget.ok}
               aria-disabled={busy !== null || !budget.ok}
-              onClick={() => void runExport("clipboard")}
+              aria-label="Copy PNG"
+            onClick={() => void runExport("clipboard")}
             >
-              {busy === "clipboard" ? "Copying…" : "Copy PNG"}
+              {busy === "clipboard" ? "Copying…" : status === "Copied" ? "Copied" : "Copy PNG"}
             </button>
           </div>
-          <p className={studioStyles.exportStatus} role="status">{status}</p>
+          <p className="sr-only" role="status">{status}</p>
           {error && <p className={studioStyles.error} role="alert">{error}</p>}
         </div>
       </div>

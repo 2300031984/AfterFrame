@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@fontsource/dynapuff':
+        specifier: 6.0.0
+        version: 6.0.0
       '@fontsource/geist':
         specifier: 5.3.1
         version: 5.3.1
@@ -201,6 +204,9 @@ packages:
   '@eslint/plugin-kit@0.4.1':
     resolution: {integrity: sha512-43/qtrDUokr7LJqoF2c3+RInu/t4zfrpYdoSDfYyhg52rwLV6TnOvdG4fXm7IkSB3wErkcmJS9iEhjVtOSEjjA==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+
+  '@fontsource/dynapuff@6.0.0':
+    resolution: {integrity: sha512-PUVNgzf0hoyNVwoBvNGFntwOjKW0APtztYGJW9r+iFgK766bL1Rf/a21Sdf0jXiG6c9+AWQ08Wf9/j6VUi6M2g==}
 
   '@fontsource/geist@5.3.1':
     resolution: {integrity: sha512-6qMzazwZ7/0dEGlaMOdLrTa79YpWIEs/OLQ7OOD2K2dSnAguZj08gcVa6/6rviX7Gp+OLMaUYRpA8xnW37A0+w==}
@@ -2595,6 +2601,8 @@ snapshots:
     dependencies:
       '@eslint/core': 0.17.0
       levn: 0.4.1
+
+  '@fontsource/dynapuff@6.0.0': {}
 
   '@fontsource/geist@5.3.1': {}
 

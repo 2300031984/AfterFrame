@@ -42,6 +42,7 @@ test("hero fits the review viewports and honors reduced motion", async ({ page }
     const cta = page.getByRole("region", { name: "Make the ordinary look extraordinary." }).getByRole("link", { name: "Open Studio" });
     await expect(heading).toBeInViewport({ ratio: 1 });
     await expect(cta).toBeInViewport({ ratio: 1 });
+    await expect(cta).toHaveCSS("background-color", "rgb(255, 249, 239)");
     await expect(heading).toHaveCSS("transition-duration", "0s");
     await expect(cta).toHaveCSS("transform", "none");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
@@ -101,7 +102,10 @@ test("the mobile pill fits and uses the reduced-motion preference", async ({ bro
     await navigation.getByRole("link", { name: "Open Studio" }).tap();
     await expect(page).toHaveURL(/\/tools$/);
     await expect(page.locator("html")).not.toHaveClass(/\blenis\b/);
-    await expect(page.locator("html")).not.toHaveCSS("scrollbar-width", "none");
+    await expect(navigation).toHaveCount(0);
+    await expect(page.getByRole("navigation", { name: "Main navigation" })).toHaveCount(0);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   } finally {
     await page.close();
   }

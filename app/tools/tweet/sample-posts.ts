@@ -30,7 +30,7 @@ export const MEDIA_POST: TweetPost = {
 };
 
 export const LOCAL_SAMPLES = [
-  { label: "Original sample", post: SAMPLE_POST },
+  { label: "Original", post: SAMPLE_POST },
   { label: "Long post", post: LONG_POST },
   { label: "With media", post: MEDIA_POST },
 ] as const;

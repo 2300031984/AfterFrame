@@ -1,6 +1,6 @@
 import { createAdjustedSourceCanvas, hasNonNeutralPixelAdjustments } from "./adjustments";
 import type { EditorDocumentState, FrameConfig, PrivacyMask } from "./editor-state";
-import { drawBackground, drawRoundedRect, getCompositionRasterSize } from "./canvas-primitives";
+import { DEFAULT_BAR_HEIGHT, drawTitleBar, drawBackground, drawRoundedRect, getCompositionRasterSize } from "./canvas-primitives";
 export { getCompositionRasterSize } from "./canvas-primitives";
 
 /**
@@ -17,7 +17,6 @@ export { getCompositionRasterSize } from "./canvas-primitives";
  * 6. Background fills (0..outW, 0..outH), then framed card is drawn with shadow + rounded clip.
  */
 
-const DEFAULT_BAR_HEIGHT = 36;
 const BROWSER_BAR_HEIGHT = 42;
 function solidColor(mask: PrivacyMask): string {
   return /^#[0-9a-f]{6}$/i.test(mask.color) ? mask.color : "#1c2026";
@@ -178,30 +177,20 @@ export function renderComposition(
         : isDark
           ? "#23262d"
           : "#fbf8f3";
-    ctx.fillStyle = frame.customBarColor || defaultBarBg;
-    ctx.fillRect(cardX, cardY, drawW, scaledBarH);
-
-    ctx.fillStyle = isDark ? "rgba(255, 255, 255, 0.08)" : "rgba(37, 44, 54, 0.08)";
-    ctx.fillRect(cardX, cardY + scaledBarH - 1, drawW, 1);
+    const macStyle = frame.preset === "macos-light" || frame.preset === "macos-dark" || frame.preset === "terminal";
+    drawTitleBar(ctx, cardX, cardY, drawW, scaledBarH, {
+      dark: isDark,
+      color: frame.customBarColor || defaultBarBg,
+      controls: macStyle && frame.showControls,
+      monochrome: frame.monochromeControls,
+      scale: fitScale,
+    });
 
     const midY = cardY + scaledBarH / 2;
     const textColor = isDark ? "rgba(255, 250, 242, 0.78)" : "rgba(37, 44, 54, 0.72)";
     const mutedColor = isDark ? "rgba(255, 250, 242, 0.48)" : "rgba(37, 44, 54, 0.48)";
 
-    if (frame.preset === "macos-light" || frame.preset === "macos-dark" || frame.preset === "terminal") {
-      if (frame.showControls) {
-        const dotR = Math.max(3, 4.5 * fitScale);
-        const startX = cardX + 16 * fitScale;
-        const mono = isDark ? "rgba(255, 255, 255, 0.28)" : "rgba(37, 44, 54, 0.25)";
-        const dotColors = frame.monochromeControls ? [mono, mono, mono] : ["#e06c60", "#dfb154", "#6ea877"];
-        dotColors.forEach((color, idx) => {
-          ctx.beginPath();
-          ctx.arc(startX + idx * 14 * fitScale, midY, dotR, 0, Math.PI * 2);
-          ctx.fillStyle = color;
-          ctx.fill();
-        });
-      }
-
+    if (macStyle) {
       const label = frame.preset === "terminal" ? `>_ ${frame.title || "terminal"}` : frame.title;
       if (label) {
         ctx.fillStyle = textColor;

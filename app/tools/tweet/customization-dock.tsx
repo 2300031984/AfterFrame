@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { reactMascot } from "../../../components/mascot-companion";
 import { CURATED_ARTWORK, GRADIENT_PRESETS, SOLID_SWATCHES } from "../../studio/background-presets";
 import { ColorControl } from "../../studio/color-control";
@@ -33,14 +33,16 @@ function getPreviewBackgroundStyle(bg: BackgroundConfig): CSSProperties | undefi
 }
 
 export function CustomizationDock({
+  dockRef,
   settings,
   onChange,
 }: {
+  dockRef: RefObject<HTMLDivElement | null>;
   settings: TweetCompositionSettings;
   onChange: (settings: TweetCompositionSettings) => void;
 }) {
   const [bgOpen, setBgOpen] = useState(false);
-  const dockRef = useRef<HTMLDivElement>(null);
+  const [pointerBackground, setPointerBackground] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const lastOpaqueBgRef = useRef<BackgroundConfig | null>(
@@ -56,9 +58,9 @@ export function CustomizationDock({
 
   useEffect(() => {
     if (!bgOpen) return;
-    popoverRef.current
-      ?.querySelector<HTMLElement>('[aria-pressed="true"], button, input')
-      ?.focus();
+    if (!pointerBackground) {
+      popoverRef.current?.querySelector<HTMLElement>('button[aria-pressed="true"], button')?.focus();
+    }
     const onPointerDown = (event: PointerEvent) => {
       if (!dockRef.current?.contains(event.target as Node)) setBgOpen(false);
     };
@@ -74,7 +76,7 @@ export function CustomizationDock({
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [bgOpen]);
+  }, [bgOpen, dockRef, pointerBackground]);
 
   const update = (patch: Partial<TweetCompositionSettings>) =>
     onChange({ ...settings, ...patch });
@@ -146,7 +148,8 @@ export function CustomizationDock({
               aria-controls={bgOpen ? "tweet-background-popover" : undefined}
               className={`${styles.bgThumb} ${!bgEnabled ? styles.checker : ""}`}
               style={bgEnabled ? getPreviewBackgroundStyle(bg) : undefined}
-              onClick={() => {
+              onClick={event => {
+                setPointerBackground(event.detail > 0);
                 if (!bgOpen) reactMascot("curious");
                 setBgOpen((prev) => !prev);
               }}
@@ -186,6 +189,7 @@ export function CustomizationDock({
           role="dialog"
           aria-label="Background picker"
           className={styles.bgPopover}
+          data-pointer={pointerBackground}
         >
           <div className={styles.swatchGrid}>
             {GRADIENT_PRESETS.map((gradient) => (
@@ -270,13 +274,14 @@ export function SecondarySettingsMenu({
   onSelectSample: (sampleId: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [pointerOpen, setPointerOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
-    panelRef.current?.querySelector<HTMLElement>("button, input, select")?.focus();
+    if (!pointerOpen) panelRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
     const onPointerDown = (event: PointerEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -292,13 +297,15 @@ export function SecondarySettingsMenu({
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [open]);
+  }, [open, pointerOpen]);
 
   const update = (patch: Partial<TweetCompositionSettings>) =>
     onChange({ ...settings, ...patch });
 
   return (
-    <div className={styles.settingsMenu} ref={rootRef}>
+    <div className={styles.settingsMenu} ref={rootRef} onBlur={event => {
+      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    }}>
       <button
         ref={triggerRef}
         type="button"
@@ -308,7 +315,8 @@ export function SecondarySettingsMenu({
         aria-expanded={open}
         aria-controls={open ? "tweet-more-settings" : undefined}
         title="More settings"
-        onClick={() => {
+        onClick={event => {
+          setPointerOpen(event.detail > 0);
           if (!open) reactMascot("curious");
           setOpen((prev) => !prev);
         }}
@@ -325,9 +333,10 @@ export function SecondarySettingsMenu({
           role="dialog"
           aria-label="More settings"
           className={styles.settingsPopover}
+          data-pointer={pointerOpen}
         >
           <div className={styles.moreSection}>
-            <span className={styles.moreLabel}>Composition ratio</span>
+            <span className={styles.moreLabel}>Aspect ratio</span>
             <div className={styles.choices} role="group" aria-label="Composition ratios">
               {(["auto", ...Object.keys(TWEET_RATIOS)] as TweetRatio[]).map((ratio) => (
                 <button
@@ -346,6 +355,7 @@ export function SecondarySettingsMenu({
             <label>
               Corner radius <output>{settings.cornerRadius} px</output>
               <input
+                style={{ "--fill": `${settings.cornerRadius / 32 * 100}%` } as CSSProperties}
                 type="range"
                 aria-label="Corner radius"
                 min={0}
@@ -388,24 +398,21 @@ export function SecondarySettingsMenu({
                 onChange={(event) => update({ showMedia: event.target.checked })}
               />
             </label>
-            <label className={styles.sample}>
-              Local sample
-              <select
-                value={LOCAL_SAMPLES.some((item) => item.post.id === postId) ? postId : ""}
-                onChange={(event) => onSelectSample(event.target.value)}
-              >
-                {!LOCAL_SAMPLES.some((item) => item.post.id === postId) && (
-                  <option value="" disabled>
-                    Retrieved post
-                  </option>
-                )}
-                {LOCAL_SAMPLES.map((item) => (
-                  <option key={item.post.id} value={item.post.id}>
-                    {item.label}
-                  </option>
+            <div className={styles.samples}>
+              <span className={styles.moreLabel}>Sample posts</span>
+              <div className={styles.choices} role="group" aria-label="Sample posts">
+                {LOCAL_SAMPLES.map(({ post, label }) => (
+                  <button
+                    key={post.id}
+                    type="button"
+                    aria-pressed={postId === post.id}
+                    onClick={() => onSelectSample(post.id)}
+                  >
+                    {label}
+                  </button>
                 ))}
-              </select>
-            </label>
+              </div>
+            </div>
             <button
               type="button"
               className={styles.option}

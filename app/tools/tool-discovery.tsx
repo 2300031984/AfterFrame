@@ -29,10 +29,10 @@ const tools = [
   {
     id: "tweet",
     title: "Tweet Studio",
-    description: "Turn an X post into a beautiful, share-ready image.",
+    description: "Load a public X post, customize its appearance and export it as an image.",
     keywords: "twitter post social media",
-    href: null,
-    action: "Coming soon",
+    href: "/tools/tweet",
+    action: "Open Tweet Studio",
     image: "/images/tweet-studio-preview.webp",
     alt: "Sample Afterframe post card on a soft sage gradient",
     width: 832,
@@ -60,21 +60,20 @@ export function ToolDiscovery() {
   return (
     <div
       id={studioThemeRoot}
-      className={`${studioStyles.workspace} ${styles.root}`}
+      className={`${studioStyles.workspace} ${studioStyles.studioPage} ${styles.root}`}
       ref={initializeTheme}
       suppressHydrationWarning
     >
       <a className={studioStyles.skipLink} href="#tools-content">Skip to tools</a>
       <header className={styles.header}>
         <nav className={`${studioStyles.toolbar} ${styles.navigation}`} aria-label="Image Studio navigation">
-          <div className={studioStyles.identity}>
-            <Link href="/" className={studioStyles.wordmark} aria-label="Back to Afterframe" prefetch={false}>
+          <Link href="/" className={studioStyles.studioIdentity} aria-label="Back to Afterframe" prefetch={false}>
+            <span className={studioStyles.wordmark}>
               <BrandMark />
-              <span>{brand.wordmark}</span>
-            </Link>
-            <span className={studioStyles.identityDivider} aria-hidden="true">/</span>
-            <span className={studioStyles.identityLabel}>Image Studio</span>
-          </div>
+            </span>
+            <span className={studioStyles.studioTitle}>Image Studio</span>
+            <span className={studioStyles.studioByline}>by {brand.wordmark}</span>
+          </Link>
           <ThemeToggle />
         </nav>
       </header>
@@ -110,14 +109,10 @@ export function ToolDiscovery() {
               <div className={styles.info}>
                 <h2>{tool.title}</h2>
                 <p>{tool.description}</p>
-                {tool.href ? (
-                  <Button href={tool.href} prefetch={false} className={styles.action}>
-                    {tool.action}
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" /></svg>
-                  </Button>
-                ) : (
-                  <Button disabled className={styles.action}>{tool.action}</Button>
-                )}
+                <Button href={tool.href} prefetch={false} className={styles.action}>
+                  {tool.action}
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" /></svg>
+                </Button>
               </div>
               <div className={styles.artwork}>
                 <Image src={tool.image} alt={tool.alt} width={tool.width} height={tool.height} unoptimized loading={tool.featured ? "eager" : "lazy"} />

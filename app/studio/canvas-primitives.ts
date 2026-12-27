@@ -1,5 +1,31 @@
 import type { BackgroundConfig } from "./editor-state";
 
+export const DEFAULT_BAR_HEIGHT = 36;
+
+export function drawTitleBar(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  { dark = false, color = "#fbf8f3", controls = false, monochrome = false, scale = 1 } = {},
+) {
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, width, height);
+  ctx.fillStyle = dark ? "rgba(255, 255, 255, 0.08)" : "rgba(37, 44, 54, 0.08)";
+  ctx.fillRect(x, y + height - 1, width, 1);
+  if (!controls) return;
+
+  const mono = dark ? "rgba(255, 255, 255, 0.28)" : "rgba(37, 44, 54, 0.25)";
+  const colors = monochrome ? [mono, mono, mono] : ["#e06c60", "#dfb154", "#6ea877"];
+  colors.forEach((dot, index) => {
+    ctx.beginPath();
+    ctx.arc(x + (16 + index * 14) * scale, y + height / 2, Math.max(3, 4.5 * scale), 0, Math.PI * 2);
+    ctx.fillStyle = dot;
+    ctx.fill();
+  });
+}
+
 function safeCanvasColor(value: string, fallback: string): string {
   if (!value) return fallback;
   if (typeof CSS !== "undefined" && typeof CSS.supports === "function") {

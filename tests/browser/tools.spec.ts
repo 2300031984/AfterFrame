@@ -7,14 +7,14 @@ test("Image Studio filters tools and restores the full collection using the keyb
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Skip to tools" })).toBeFocused();
   await expect(tools.getByRole("heading")).toHaveCount(2);
-  await expect(tools.getByRole("button", { name: "Coming soon" })).toBeDisabled();
-  await expect(tools.getByRole("link")).toHaveCount(1);
+  await expect(tools.getByRole("link", { name: "Open Tweet Studio" })).toBeVisible();
+  await expect(tools.getByRole("link")).toHaveCount(2);
 
   await search.fill("  TWITTER  ");
   await expect(tools.getByRole("heading", { name: "Tweet Studio" })).toBeVisible();
   await expect(tools.getByRole("heading", { name: "Screenshot Studio" })).toHaveCount(0);
-  await expect(tools.getByRole("button", { name: "Coming soon" })).toBeDisabled();
-  await expect(tools.getByRole("link")).toHaveCount(0);
+  await expect(tools.getByRole("link", { name: "Open Tweet Studio" })).toBeVisible();
+  await expect(tools.getByRole("link")).toHaveCount(1);
   await search.fill("frame");
   await expect(tools.getByRole("heading", { name: "Screenshot Studio" })).toBeVisible();
   await search.fill("no such tool");
@@ -34,6 +34,9 @@ test("Image Studio filters tools and restores the full collection using the keyb
   await expect(page).toHaveURL("/studio");
   await page.getByRole("link", { name: "Back to Image Studio" }).click();
   await expect(page).toHaveURL("/tools");
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.getByText("by afterframe.", { exact: true }).click();
+  await expect(page).toHaveURL("/");
 });
 
 test("Image Studio fits all specified widths and displays both local previews", async ({ page }) => {

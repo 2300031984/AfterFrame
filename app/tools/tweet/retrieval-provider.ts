@@ -34,7 +34,7 @@ export interface TweetRetrievalProvider {
 export function isTweetRetrievalEnabled(): boolean {
   return (
     process.env.NODE_ENV !== "production" ||
-    process.env.NEXT_PUBLIC_ENABLE_EXPERIMENTAL_TWEET_RETRIEVAL === "true"
+    process.env.NEXT_PUBLIC_ENABLE_EXPERIMENTAL_TWEET_RETRIEVAL !== "false"
   );
 }
 

@@ -14,17 +14,12 @@ test("Tweet Studio opens from discovery, keeps a local sample and preserves the 
   const canvas = page.getByTestId("tweet-render-canvas");
   await expect(canvas).toBeVisible();
   await expect(page.getByRole("article", { name: "Sample post content" })).toContainText("Good ideas deserve better frames.");
-  const input = page.getByRole("textbox", { name: "X post URL" });
-  await input.fill("https://x.com/afterframe/status/123");
-  await expect(page.getByRole("button", { name: "Load post" })).toBeDisabled();
-  await input.press("Enter");
-  await expect(page.getByText("Showing a local sample. Loading X posts is currently unavailable.")).toBeVisible();
   const before = await canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL());
   const theme = page.getByRole("button", { name: "Dark mode" });
   await theme.click();
   await expect(page.locator("#studio-workspace")).toHaveCSS("color-scheme", "dark");
   expect(await canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL())).toBe(before);
-  await page.getByRole("link", { name: "Back to Image Studio" }).click();
+  await page.getByRole("link", { name: "Back to Tools" }).click();
   await expect(page).toHaveURL("/tools");
   await expect(page.locator("#studio-workspace")).toHaveCSS("color-scheme", "dark");
   await page.getByRole("link", { name: "Open Tweet Studio" }).click();
@@ -37,25 +32,42 @@ test("Tweet Studio fits all requested widths and keeps logical preview dimension
   const canvas = page.getByTestId("tweet-render-canvas");
   await expect(canvas).toBeVisible();
   const dimensions = await canvas.evaluate((el: HTMLCanvasElement) => [el.width, el.height]);
+  const input = page.getByRole("textbox", { name: "X post URL" });
+  const load = page.getByRole("button", { name: "Load post" });
+  const enabled = process.env.NEXT_PUBLIC_ENABLE_EXPERIMENTAL_TWEET_RETRIEVAL !== "false";
+  await expect(input).toHaveCount(enabled ? 1 : 0);
+  if (enabled) {
+    await expect(load).toBeDisabled();
+    const bounds = (await load.boundingBox())!;
+    await page.mouse.move(bounds.x + 10, bounds.y + 10);
+    await expect.poll(async () => Number(await load.locator("ellipse").last().getAttribute("rx"))).toBeGreaterThan(0);
+    await page.mouse.move(0, 0);
+  }
   const focusOrder = [
     page.getByRole("link", { name: "Skip to preview" }),
+    page.getByRole("link", { name: "Back to Tools" }),
     page.getByRole("link", { name: "Back to Afterframe" }),
-    page.getByRole("link", { name: "Back to Image Studio" }),
     page.getByRole("button", { name: "Dark mode" }),
     page.getByRole("button", { name: "More settings", exact: true }),
     page.getByRole("button", { name: "Export" }),
-    page.getByRole("textbox", { name: "X post URL" }),
+    ...(enabled ? [input, load] : []),
     page.getByLabel("Composition preview", { exact: true }),
   ];
   for (const element of focusOrder) {
     await page.keyboard.press("Tab");
     await expect(element).toBeFocused();
+    if (element === input) await input.fill("https://x.com/ada/status/123");
   }
-  for (const [width, height] of [[320, 720], [375, 812], [390, 844], [430, 932], [768, 1024], [1024, 768], [1280, 800], [1366, 768], [1440, 900], [1920, 1080], [844, 390]]) {
+  for (const [width, height] of [[320, 720], [375, 812], [390, 844], [430, 932], [768, 1024], [1024, 768], [1280, 800], [1366, 768], [1440, 900], [1920, 1080], [844, 390], [667, 320]]) {
     await page.setViewportSize({ width, height });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await expect(canvas).toBeVisible();
-    await expect(page.getByRole("textbox", { name: "X post URL" })).toBeInViewport();
+    if (enabled) await expect(load).toBeInViewport();
+    if (width === 1920) {
+      await expect.poll(async () => (await canvas.boundingBox())!.width).toBeGreaterThanOrEqual(dimensions[0] * 0.95);
+      const moo = await page.getByRole("button", { name: "Dismiss mascot message" }).boundingBox();
+      expect(moo!.y + moo!.height).toBeGreaterThan(height - 32);
+    }
     const box = await canvas.boundingBox();
     expect(box).not.toBeNull();
     expect(box!.width).toBeLessThanOrEqual(width);
@@ -64,13 +76,17 @@ test("Tweet Studio fits all requested widths and keeps logical preview dimension
     await expect.poll(async () => {
       const boxes = await Promise.all([
         page.locator("header").boundingBox(),
-        page.getByRole("textbox", { name: "X post URL" }).boundingBox(),
+        ...(enabled ? [load.boundingBox()] : []),
         canvas.boundingBox(),
         page.getByTestId("tweet-composition-dimensions").boundingBox(),
         page.getByRole("group", { name: "Composition customization" }).boundingBox(),
       ]);
-      return boxes.every((box, index) => box && (index === 0 || boxes[index - 1]!.y + boxes[index - 1]!.height <= box.y + 1)
-        && box.y >= 0 && box.y + box.height <= height + 1);
+      return boxes.every((box, index) => {
+        if (!box || box.y < 0 || box.y + box.height > height + 1) return false;
+        if (index === 0) return true;
+        const previous = boxes[index - 1]!;
+        return previous.y + previous.height <= box.y + 1 || previous.x + previous.width <= box.x + 1;
+      });
     }).toBe(true);
     const navigation = (await page.getByRole("navigation", { name: "Tweet Studio navigation" }).boundingBox())!;
     const theme = (await page.getByRole("button", { name: "Dark mode" }).boundingBox())!;
@@ -94,6 +110,24 @@ test("Tweet Studio fits all requested widths and keeps logical preview dimension
       await expect(trigger).toBeFocused();
     }
   }
+});
+
+test("phone preview can be inspected at full size without changing the output", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/tools/tweet");
+  const canvas = page.getByTestId("tweet-render-canvas");
+  const stage = page.getByLabel("Composition preview", { exact: true });
+  await page.getByRole("button", { name: "View at 100%" }).click();
+  await expect.poll(async () => (await canvas.boundingBox())!.width).toBe(848);
+  await expect.poll(() => stage.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Fit preview" }).click();
+  await expect.poll(async () => (await canvas.boundingBox())!.width).toBeLessThan(390);
+  await expect(page.getByTestId("tweet-composition-dimensions")).toContainText("848 × 429 px");
+  await page.getByRole("button", { name: "More settings" }).click();
+  await page.getByRole("button", { name: "9:16" }).click();
+  await page.keyboard.press("Escape");
+  await expect.poll(() => canvas.evaluate((element: HTMLCanvasElement) => element.width * 16 - element.height * 9)).toBe(0);
+  await expect(page.getByRole("group", { name: "Composition customization" })).toBeInViewport();
 });
 
 test("the browser renderer draws long posts and local media deterministically", async ({ page }, testInfo) => {
@@ -161,12 +195,12 @@ test("customization renders real canvas pixels, preserves samples and resets app
   const openMore = () => page.getByRole("button", { name: "More settings", exact: true }).click();
   const selectSample = async (id: string) => {
     await openMore();
-    await page.getByLabel("Local sample").selectOption(id);
+    await page.getByRole("button", { name: id === "sample-long-post" ? "Long post" : "With media" }).click();
     await page.keyboard.press("Escape");
   };
 
   await page.getByRole("button", { name: "Dark", exact: true }).click();
-  await expect.poll(() => pixel(75, 100)).toEqual([40, 38, 36, 255]);
+  await expect.poll(() => pixel(75, 136)).toEqual([40, 38, 36, 255]);
   await page.getByRole("switch", { name: "Background" }).click();
   await expect.poll(() => pixel(0, 0)).toEqual([0, 0, 0, 0]);
   await page.getByRole("switch", { name: "Background" }).click();
@@ -177,7 +211,7 @@ test("customization renders real canvas pixels, preserves samples and resets app
   await page.getByRole("checkbox", { name: "Card shadow" }).uncheck();
   await expect.poll(() => pixel(64, 64)).toEqual([0, 0, 0, 0]);
   await page.getByRole("slider", { name: "Corner radius" }).fill("0");
-  await expect.poll(() => pixel(64, 64)).toEqual([40, 38, 36, 255]);
+  await expect.poll(() => pixel(64, 64)).toEqual([251, 248, 243, 255]);
   await page.getByRole("slider", { name: "Corner radius" }).fill("20");
   await page.getByRole("checkbox", { name: "Card shadow" }).check();
   await page.keyboard.press("Escape");
@@ -234,11 +268,14 @@ test("customization renders real canvas pixels, preserves samples and resets app
   await expect(page.getByText(/partial representation/)).toBeVisible();
   await page.keyboard.press("Escape");
   const input = page.getByRole("textbox", { name: "X post URL" });
-  await input.fill("https://x.com/afterframe/status/123");
+  const retrievalEnabled = process.env.NEXT_PUBLIC_ENABLE_EXPERIMENTAL_TWEET_RETRIEVAL !== "false";
+  await expect(input).toHaveCount(retrievalEnabled ? 1 : 0);
+  if (retrievalEnabled) await input.fill("https://x.com/afterframe/status/123");
   await openMore();
   await page.getByRole("button", { name: "Reset appearance" }).click();
-  await expect(input).toHaveValue("https://x.com/afterframe/status/123");
-  await expect(page.getByLabel("Local sample")).toHaveValue("sample-local-media");
+  if (retrievalEnabled) await expect(input).toHaveValue("https://x.com/afterframe/status/123");
+  else await expect(input).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "With media" })).toHaveAttribute("aria-pressed", "true");
   await expect(article).toContainText("Geometric horizon");
   await expect(page.getByRole("checkbox", { name: "Card shadow" })).toBeChecked();
   await expect(page.getByRole("slider", { name: "Corner radius" })).toHaveValue("20");
@@ -289,9 +326,13 @@ test("high-DPI preview preserves the logical composition and sharpens its raster
       }
       if (deviceScaleFactor === 3) {
         await page.getByRole("button", { name: "More settings", exact: true }).click();
-        await page.getByLabel("Local sample").selectOption("sample-long-post");
+        await page.getByRole("button", { name: "Long post" }).click();
         await page.keyboard.press("Escape");
-        await expect.poll(() => page.getByLabel("Composition preview", { exact: true }).evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+        const stage = page.getByLabel("Composition preview", { exact: true });
+        await expect.poll(() => stage.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+        await page.getByRole("button", { name: "View at 100%" }).click();
+        await expect.poll(() => stage.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+        await page.getByRole("button", { name: "Fit preview" }).click();
         await expect(caption).toBeInViewport();
         await page.getByRole("button", { name: "More settings", exact: true }).click();
         await page.getByRole("button", { name: "9:16", exact: true }).click();
@@ -332,6 +373,7 @@ test("Tweet Studio exports valid PNG and JPEG at 1x/2x/3x, preserves alpha, and 
   // Switch to Transparent background + Dark card + 16:9 ratio
   await page.getByRole("button", { name: "Dark", exact: true }).click();
   await page.getByRole("switch", { name: "Background" }).click();
+  const autoHeight = await page.getByTestId("tweet-render-canvas").evaluate((canvas: HTMLCanvasElement) => canvas.height);
   await page.getByRole("button", { name: "More settings", exact: true }).click();
   await page.getByRole("button", { name: "16:9", exact: true }).click();
   await page.keyboard.press("Escape");
@@ -353,7 +395,7 @@ test("Tweet Studio exports valid PNG and JPEG at 1x/2x/3x, preserves alpha, and 
     for await (const chunk of stream) chunks.push(Buffer.from(chunk));
     const buf = Buffer.concat(chunks);
     const mime = dl.suggestedFilename().endsWith(".png") ? "image/png" : "image/jpeg";
-    const info = await page.evaluate(async ({ bytes, type }) => {
+    const info = await page.evaluate(async ({ bytes, type, autoHeight }) => {
       const blob = new Blob([new Uint8Array(bytes)], { type });
       const url = URL.createObjectURL(blob);
       const img = new Image();
@@ -365,10 +407,11 @@ test("Tweet Studio exports valid PNG and JPEG at 1x/2x/3x, preserves alpha, and 
       const ctx = c.getContext("2d")!;
       ctx.drawImage(img, 0, 0);
       const corner = Array.from(ctx.getImageData(1, 1, 1, 1).data);
+      const firstControl = Array.from(ctx.getImageData(80, (c.height - autoHeight) / 2 + 82, 1, 1).data);
       URL.revokeObjectURL(url);
       c.width = 0; c.height = 0;
-      return { w: img.naturalWidth, h: img.naturalHeight, corner };
-    }, { bytes: Array.from(buf), type: mime });
+      return { w: img.naturalWidth, h: img.naturalHeight, corner, firstControl };
+    }, { bytes: Array.from(buf), type: mime, autoHeight });
     return { filename: dl.suggestedFilename(), bytes: buf, ...info };
   }
 
@@ -380,6 +423,7 @@ test("Tweet Studio exports valid PNG and JPEG at 1x/2x/3x, preserves alpha, and 
   expect(png1.bytes.subarray(0, 4)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
   expect([png1.w, png1.h]).toEqual([logicalW, logicalH]);
   expect(png1.corner[3]).toBe(0);
+  expect(png1.firstControl).toEqual([224, 108, 96, 255]);
 
   // 3x PNG
   await page.getByRole("button", { name: /^3×/ }).click();
@@ -403,7 +447,7 @@ test("Tweet Studio exports valid PNG and JPEG at 1x/2x/3x, preserves alpha, and 
 
   // Clipboard success & permission-denied recovery
   await page.getByRole("button", { name: "Copy PNG" }).click();
-  await expect(page.getByText(`Copied ${logicalW * 3} × ${logicalH * 3} px PNG to clipboard.`)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy PNG" })).toHaveText("Copied");
   expect(await page.evaluate(() => (window as unknown as { __copiedMime?: string }).__copiedMime)).toMatch(/^image\/png:\d+$/);
 
   await page.evaluate(() => { (window as unknown as { __denyClipboard?: boolean }).__denyClipboard = true; });
@@ -414,7 +458,7 @@ test("Tweet Studio exports valid PNG and JPEG at 1x/2x/3x, preserves alpha, and 
 
   // Long post & multi-image sample export
   await page.getByRole("button", { name: "More settings", exact: true }).click();
-  await page.getByLabel("Local sample").selectOption("sample-long-post");
+  await page.getByRole("button", { name: "Long post" }).click();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("tweet-render-canvas")).toBeVisible();
   await page.getByRole("button", { name: "Export" }).click();
@@ -426,7 +470,7 @@ test("Tweet Studio exports valid PNG and JPEG at 1x/2x/3x, preserves alpha, and 
   await page.getByRole("button", { name: "Close export dialog" }).click();
 
   await page.getByRole("button", { name: "More settings", exact: true }).click();
-  await page.getByLabel("Local sample").selectOption("sample-local-media");
+  await page.getByRole("button", { name: "With media" }).click();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("tweet-render-canvas")).toBeVisible();
   await page.getByRole("button", { name: "Export" }).click();
@@ -435,4 +479,90 @@ test("Tweet Studio exports valid PNG and JPEG at 1x/2x/3x, preserves alpha, and 
   );
   expect(mediaPng.w).toBeGreaterThan(0);
   expect(mediaPng.h).toBeGreaterThan(0);
+});
+
+test("changing the URL cancels retrieval and hidden failed photos allow export", async ({ page }) => {
+  await page.goto("/tools/tweet");
+  const input = page.getByRole("textbox", { name: "X post URL" });
+  test.skip(process.env.NEXT_PUBLIC_ENABLE_EXPERIMENTAL_TWEET_RETRIEVAL === "false", "Retrieval disabled for this build");
+  await expect(input).toBeVisible();
+  await page.route("https://api.fxtwitter.com/**", async route => {
+    const id = route.request().url().split("/").pop();
+    if (id === "123") await new Promise(resolve => setTimeout(resolve, 500));
+    await route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      json: { status: {
+        id, text: "Post " + id, author: { screen_name: "ada", name: "Ada" },
+        media: { photos: [{ url: "https://pbs.twimg.com/media/missing.jpg" }] },
+      } },
+    });
+  });
+  await page.route("https://pbs.twimg.com/**", route => route.abort());
+  await input.fill("https://x.com/ada/status/123");
+  await input.press("Enter");
+  await expect(page.getByText("Retrieving post from X…")).toBeVisible();
+  await input.fill("https://x.com/ada/status/456");
+  await input.press("Enter");
+  await expect(page.getByRole("article", { name: "X post content" })).toContainText("Post 456");
+  await page.getByRole("button", { name: "Continue without media" }).click();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  const pixels = (canvas: HTMLCanvasElement) => canvas.toDataURL();
+  const editor = await page.getByTestId("tweet-render-canvas").evaluate(pixels);
+  expect(await page.getByTestId("tweet-export-preview").evaluate(pixels)).toBe(editor);
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download PNG" }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.png$/);
+});
+
+test("rejects a wrong post, cancels photo loading and retries failed media safely", async ({ page }) => {
+  test.skip(process.env.NEXT_PUBLIC_ENABLE_EXPERIMENTAL_TWEET_RETRIEVAL === "false", "Retrieval disabled for this build");
+  await page.route("https://api.fxtwitter.com/**", route => {
+    const id = route.request().url().split("/").pop()!;
+    return route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      json: { status: {
+        id: id === "2" ? 3 : id, text: "Post " + id,
+        author: { screen_name: "ada", name: "Ada" },
+        media: Number(id) >= 3 ? { photos: [{ url: "https://pbs.twimg.com/media/" + id + ".png" }] } : undefined,
+      } },
+    });
+  });
+  await page.route("https://pbs.twimg.com/media/3.png", () => {});
+  let requests = 0;
+  await page.route("https://pbs.twimg.com/media/4.png", route => {
+    if (++requests === 1) return route.abort();
+    return route.fulfill({
+      path: "public/images/horizon-preview.webp",
+      contentType: "image/webp",
+      headers: { "access-control-allow-origin": "*" },
+    });
+  });
+  await page.goto("/tools/tweet");
+  const input = page.getByRole("textbox", { name: "X post URL" });
+  const exportButton = page.getByRole("button", { name: "Export", exact: true });
+  const article = page.getByRole("article", { name: "X post content" });
+  const load = async (id: string) => {
+    await input.fill(`https://x.com/ada/status/${id}`);
+    await input.press("Enter");
+  };
+  await load("1");
+  await expect(article).toContainText("Post 1");
+  await expect(exportButton).toBeEnabled();
+  await load("2");
+  await expect(page.locator("#retrieval-status")).toContainText("different post");
+  await expect(article).toContainText("Post 1");
+  await expect(exportButton).toBeDisabled();
+  await input.fill("https://twitter.com/i/status/1?s=20");
+  await expect(exportButton).toBeEnabled();
+  const pending = page.waitForRequest("https://pbs.twimg.com/media/3.png");
+  await load("3");
+  const image = await pending;
+  const cancelled = page.waitForEvent("requestfailed", { predicate: request => request === image });
+  await load("4");
+  await cancelled;
+  await expect(article).toContainText("Post 4");
+  await expect(page.getByText("Some post media could not be loaded.", { exact: false })).toBeVisible();
+  await load("4");
+  await expect(exportButton).toBeEnabled();
+  expect(requests).toBe(2);
 });

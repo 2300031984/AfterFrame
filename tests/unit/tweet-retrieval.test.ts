@@ -175,6 +175,16 @@ describe("normalizeFxEmbedResponse", () => {
     ).toThrowError(/Quoted/);
   });
 
+  it.each([undefined, null, 123, "", "00", "+123", " 123", "456"])("rejects invalid response ID %s", id => {
+    expect(() => normalizeFxEmbedResponse(buildValidFxPayload({ id }), "123"))
+      .toThrow(TweetRetrievalError);
+  });
+
+  it.each(["false", "true", 1, false, null])("ignores malformed or false verification %s", verified => {
+    const payload = buildValidFxPayload({ author: { verification: { verified } } });
+    expect(normalizeFxEmbedResponse(payload, payload.status.id).author.verification?.verified).toBe(false);
+  });
+
   it("maps invalid or missing payloads to structured errors", () => {
     expect(() => normalizeFxEmbedResponse(null, "123")).toThrowError(
       TweetRetrievalError
@@ -224,9 +234,11 @@ describe("retrieveTweetPost and createBoundedPostCache", () => {
     const originalFlag = process.env.NEXT_PUBLIC_ENABLE_EXPERIMENTAL_TWEET_RETRIEVAL;
     try {
       vi.stubEnv("NODE_ENV", "production");
-      vi.stubEnv("NEXT_PUBLIC_ENABLE_EXPERIMENTAL_TWEET_RETRIEVAL", "");
+      vi.stubEnv("NEXT_PUBLIC_ENABLE_EXPERIMENTAL_TWEET_RETRIEVAL", "false");
       expect(isTweetRetrievalEnabled()).toBe(false);
 
+      vi.stubEnv("NEXT_PUBLIC_ENABLE_EXPERIMENTAL_TWEET_RETRIEVAL", "");
+      expect(isTweetRetrievalEnabled()).toBe(true);
       vi.stubEnv("NEXT_PUBLIC_ENABLE_EXPERIMENTAL_TWEET_RETRIEVAL", "true");
       expect(isTweetRetrievalEnabled()).toBe(true);
     } finally {

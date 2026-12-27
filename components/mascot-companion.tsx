@@ -2,7 +2,8 @@
 
 import { useSpring } from "framer-motion";
 import "@fontsource/nunito/latin-800.css";
-import { createContext, useContext, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import "@fontsource/dynapuff/latin-400.css";
+import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { MascotFace, type Mood, type Thought } from "./mascot";
 import styles from "./mascot.module.css";
 
@@ -179,7 +180,11 @@ export function MascotDecoration() {
   );
 }
 
-export function Companion({ floating = false, draggable = true }) {
+export function Companion({ floating = false, draggable = true, dockRef }: {
+  floating?: boolean;
+  draggable?: boolean;
+  dockRef?: RefObject<HTMLDivElement | null>;
+}) {
   const { reaction, toggleMotion, still, paused } = useContext(MascotContext)!;
   const button = useRef<HTMLButtonElement>(null);
   const drag = useRef<number | null>(null);
@@ -189,21 +194,52 @@ export function Companion({ floating = false, draggable = true }) {
   const y = useSpring(0, { stiffness: 380, damping: 28 });
   const tilt = useSpring(0, { stiffness: 210, damping: 21 });
 
-  function place(fraction: number) {
-    const rail = button.current!.parentElement!;
+  const place = useCallback((fraction: number) => {
+    const mascot = button.current!;
+    const rail = mascot.parentElement!;
     position.current = Math.max(0, Math.min(1, fraction));
-    rail.style.setProperty("--position", String(position.current));
-    rail.dataset.side = position.current > .5 ? "left" : "right";
-  }
+    let safePosition = position.current;
+    const dock = dockRef?.current?.firstElementChild;
+    if (dock) {
+      const railBox = rail.getBoundingClientRect();
+      const dockBox = dock.getBoundingClientRect();
+      const mascotBox = mascot.getBoundingClientRect();
+      const travel = railBox.width - 60;
+      const start = railBox.left + 30;
+      const halfWidth = mascotBox.width / 2 + 4;
+      const center = start + travel * safePosition;
+      const left = dockBox.left - halfWidth;
+      const right = dockBox.right + halfWidth;
+      const sharesRow = rail.dataset.dockFallback === "true" ||
+        (mascotBox.top < dockBox.bottom && mascotBox.bottom > dockBox.top);
+      const overlaps = sharesRow && center > left && center < right;
+      const canGoLeft = left >= start;
+      const canGoRight = right <= start + travel;
+      rail.dataset.dockFallback = String(overlaps && !canGoLeft && !canGoRight);
+      if (overlaps && travel > 0 && (canGoLeft || canGoRight)) {
+        const nearest = canGoLeft && (!canGoRight || center - left <= right - center) ? left : right;
+        safePosition = (nearest - start) / travel;
+      }
+    }
+    rail.style.setProperty("--position", String(safePosition));
+    rail.dataset.side = safePosition > .5 ? "left" : "right";
+  }, [dockRef]);
 
   useLayoutEffect(() => {
-    if (!draggable) {
-      place(1);
-      return;
-    }
     const saved = Number(preference("mascot-position") ?? 1);
-    if (saved >= 0 && saved <= 1) place(saved);
-  }, [draggable]);
+    place(draggable && saved >= 0 && saved <= 1 ? saved : 1);
+    const dock = dockRef?.current;
+    if (!dock) return;
+    const refresh = () => place(position.current);
+    const observer = new ResizeObserver(refresh);
+    observer.observe(dock);
+    observer.observe(button.current!.parentElement!);
+    window.addEventListener("resize", refresh);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", refresh);
+    };
+  }, [dockRef, draggable, place]);
 
   useLayoutEffect(() => {
     const node = button.current!;
