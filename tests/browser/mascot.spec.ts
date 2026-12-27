@@ -83,18 +83,8 @@ test("the bottom companion greets new and returning visitors", async ({ page }) 
   const mascot = companion.getByRole("button", { name: "Dismiss mascot message" });
   await mascot.click();
   await expect(companion.getByRole("status")).toHaveCount(0);
-  const motion = companion.getByRole("button", { name: "Mascot motion" });
-  await motion.focus();
-  await page.keyboard.press("Space");
-  await expect(motion).toHaveText("Motion off");
-  await expect(mascot.locator("svg")).toHaveCSS("animation-name", "none");
   await page.reload();
   await expect(companion).toContainText("Welcome back!");
-  await expect(motion).toHaveAttribute("aria-pressed", "false");
-  await motion.focus();
-  await page.keyboard.press("Enter");
-  await expect(motion).toHaveText("Motion on");
-  await expect(motion).toHaveAttribute("aria-pressed", "true");
 });
 
 test("eyes follow the pointer and settle when motion is reduced", async ({ page }) => {

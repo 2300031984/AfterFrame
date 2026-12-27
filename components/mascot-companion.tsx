@@ -38,22 +38,14 @@ function preference(key: string, value?: string) {
 
 const MascotContext = createContext<{
   reaction: Reaction;
-  still: boolean;
   paused: boolean;
-  toggleMotion: () => void;
 } | null>(null);
 
 export function MascotProvider({ children }: { children: ReactNode }) {
   const [reaction, setReaction] = useState<Reaction>({ mood: "idle" });
-  const [still, setStill] = useState(false);
   const [paused, setPaused] = useState(false);
   const greeting = useRef<string | null>(null);
   useLayoutEffect(() => {
-    function preferences() {
-      setStill(preference("mascot-still") === "true");
-    }
-    preferences();
-    window.addEventListener("storage", preferences);
     let timer = 0;
     let sleep = 0;
     let current: Reaction = { mood: "idle" };
@@ -132,7 +124,6 @@ export function MascotProvider({ children }: { children: ReactNode }) {
     return () => {
       clearTimeout(timer);
       clearTimeout(sleep);
-      window.removeEventListener("storage", preferences);
       window.removeEventListener("mascot", receive);
       window.removeEventListener("pointermove", activity);
       window.removeEventListener("pointerdown", activity);
@@ -141,13 +132,8 @@ export function MascotProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  function toggleMotion() {
-    preference("mascot-still", String(!still));
-    setStill(!still);
-  }
-
   return (
-    <MascotContext.Provider value={{ reaction, still, paused, toggleMotion }}>
+    <MascotContext.Provider value={{ reaction, paused }}>
       {children}
     </MascotContext.Provider>
   );
@@ -170,9 +156,9 @@ function Message({ text }: { text: string }) {
 }
 
 export function MascotDecoration() {
-  const { reaction, still, paused } = useContext(MascotContext)!;
+  const { reaction, paused } = useContext(MascotContext)!;
   return (
-    <span aria-hidden="true" className={styles.exportFace} data-still={still} data-paused={paused}>
+    <span aria-hidden="true" className={styles.exportFace} data-paused={paused}>
       <MascotFace mood={reaction.mood} />
       {reaction.message && <Message key={reaction.message} text={reaction.message} />}
     </span>
@@ -180,7 +166,7 @@ export function MascotDecoration() {
 }
 
 export function Companion({ floating = false, draggable = true }) {
-  const { reaction, toggleMotion, still, paused } = useContext(MascotContext)!;
+  const { reaction, paused } = useContext(MascotContext)!;
   const button = useRef<HTMLButtonElement>(null);
   const drag = useRef<number | null>(null);
   const moved = useRef(false);
@@ -223,7 +209,7 @@ export function Companion({ floating = false, draggable = true }) {
       y.set(dy / distance * (dy < 0 ? 4 : 8));
       tilt.set(dx / distance * 5);
     }
-    if (still || paused) return rest();
+    if (paused) return rest();
     window.addEventListener("pointermove", look);
     document.documentElement.addEventListener("pointerleave", rest);
     window.addEventListener("blur", rest);
@@ -234,7 +220,7 @@ export function Companion({ floating = false, draggable = true }) {
       window.removeEventListener("blur", rest);
       reduced.removeEventListener("change", rest);
     };
-  }, [still, paused, x, y, tilt]);
+  }, [paused, x, y, tilt]);
 
   function move(x: number) {
     const box = button.current!.parentElement!.getBoundingClientRect();
@@ -246,7 +232,7 @@ export function Companion({ floating = false, draggable = true }) {
   }
 
   return (
-    <div data-companion data-still={still} data-paused={paused} className={floating ? styles.floating : styles.rail}>
+    <div data-companion data-paused={paused} className={floating ? styles.floating : styles.rail}>
       <button ref={button} type="button" className={styles.companion}
         data-draggable={draggable}
         aria-label="Dismiss mascot message"
@@ -280,10 +266,6 @@ export function Companion({ floating = false, draggable = true }) {
           reactMascot("idle");
         }}>
         <MascotFace {...reaction} gaze={{ x, y, tilt }} />
-      </button>
-      <button type="button" className={styles.motion} aria-label="Mascot motion"
-        aria-pressed={!still} onClick={toggleMotion}>
-        Motion {still ? "off" : "on"}
       </button>
       {reaction.message && <Message key={reaction.message} text={reaction.message} />}
     </div>
