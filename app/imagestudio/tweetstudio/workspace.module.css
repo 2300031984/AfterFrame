@@ -502,7 +502,7 @@
 .more input[type="range"]::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 4px;
-  background: linear-gradient(to right, var(--dock-ink) var(--fill), var(--dock-switch-off) var(--fill));
+  background: linear-gradient(to right, var(--dock-ink) var(--fill, 0%), var(--dock-switch-off) var(--fill, 0%));
 }
 
 .more input[type="range"]::-webkit-slider-thumb {
@@ -566,8 +566,14 @@
     @starting-style { opacity: 0; transform: scale(0.97); }
   }
   .settingsPopover[data-pointer="true"] {
-    transition: opacity 140ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+    transition: opacity 160ms ease-out, transform 190ms cubic-bezier(0.23, 1, 0.32, 1),
+      display 190ms allow-discrete;
     @starting-style { opacity: 0; transform: scale(0.97); }
+  }
+  .settingsPopover[data-pointer="true"][hidden] {
+    opacity: 0;
+    transform: scale(0.97);
+    transition: opacity 110ms ease-out, transform 130ms ease-out, display 130ms allow-discrete;
   }
   .zoom, .settingsPopover button, .settingsTrigger, .more input[type="checkbox"]::before {
     transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
@@ -724,3 +730,106 @@
   .root.root > [data-companion] > button:first-child { width: 48px; height: 48px; }
   .root.root > [data-companion] > button:last-child { inset-block: 2px; }
 }
+
+.dockGroup select, .more select {
+  min-width: 0;
+  max-width: 100%;
+  border: 0;
+  border-radius: 6px;
+  color: var(--dock-ink);
+  background: var(--dock-active);
+  padding: 0 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.more select {
+  height: 32px;
+  width: 132px;
+  border: 3px solid var(--dock-recessed);
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.more input:focus-visible { outline-offset: 2px; }
+.more input[type="range"]:focus-visible { border-radius: 6px; }
+
+@media (max-width: 640px), (pointer: coarse) {
+  .more select { height: 40px; font-size: 13px; }
+}
+
+@supports (appearance: base-select) {
+  .root select, .root select::picker(select) { appearance: base-select; }
+  .root select {
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .root select::picker-icon { color: var(--dock-muted); font-size: 10px; }
+  .root select::picker(select) {
+    margin-block: 6px;
+    scrollbar-width: none;
+    padding: 4px;
+    min-width: 132px;
+    max-height: min(320px, 50dvh);
+    border: 1px solid var(--dock-border);
+    border-radius: 12px;
+    background: var(--dock-surface);
+    color: var(--dock-ink);
+    box-shadow: var(--dock-shadow);
+    font-size: 13px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .root select::picker(select) {
+      transform-origin: top center;
+      opacity: 0;
+      transform: scale(0.95);
+      transition: opacity 110ms ease-out, transform 130ms ease-out,
+        display 130ms allow-discrete, overlay 130ms allow-discrete;
+    }
+    .root select:open::picker(select) {
+      opacity: 1;
+      transform: scale(1);
+      transition: opacity 150ms ease-out, transform 190ms cubic-bezier(0.23, 1, 0.32, 1),
+        display 190ms allow-discrete, overlay 190ms allow-discrete;
+      @starting-style { opacity: 0; transform: scale(0.95); }
+    }
+    .root select::picker-icon { transition: transform 150ms ease-out; }
+    .root select:open::picker-icon { transform: rotate(180deg); }
+  }
+  .root select option {
+    min-height: 32px;
+    padding: 6px 8px;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  .root select option:checked { background: var(--dock-active); }
+  .root select option:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+  @media (hover: hover) and (pointer: fine) {
+    .root select option:hover { background: var(--dock-hover); }
+  }
+  @media (pointer: coarse) {
+    .root select option { min-height: 44px; }
+  }
+}
+.dockGroup select:focus-visible, .more select:focus-visible {
+  outline: 2px solid var(--color-focus);
+}
+
+@media (max-width: 720px) {
+  .dockBar:has(select) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px;
+  }
+  .dockBar:has(select) .dockSeparator { display: none; }
+  .dockBar:has(select) .dockGroup:last-child { grid-column: auto; }
+  .dockBar:has(select) .paddingSegmented { width: 100%; }
+}
+
+@media (max-height: 540px) and (min-width: 600px) {
+  .dockBar:has(select) { display: flex; }
+}
+
+.root:has([data-companion][data-still="true"]) .dockBar::before { animation: none; }

@@ -16,7 +16,7 @@ test("the saved Studio theme applies before hydration and stays off the landing 
   const studioLink = page.getByRole("region", { name: "Make the ordinary look extraordinary." })
     .getByRole("link", { name: "Open Studio" });
   await studioLink.click();
-  await expect(page).toHaveURL("/tools");
+  await expect(page).toHaveURL("/imagestudio");
   const workspace = page.locator(`#${studioThemeRoot}`);
   const toggle = page.getByRole("button", { name: "Dark mode" });
   await expect(workspace).toHaveCSS("color-scheme", "light");
@@ -27,15 +27,15 @@ test("the saved Studio theme applies before hydration and stays off the landing 
   await expect(workspace).toHaveCSS("color-scheme", "dark");
 
   await page.getByRole("link", { name: "Open Screenshot Studio" }).click();
-  await expect(page).toHaveURL("/studio");
+  await expect(page).toHaveURL("/imagestudio/screenshotstudio");
   await expect(workspace).toHaveCSS("color-scheme", "dark");
   await page.getByRole("link", { name: "Back to Image Studio" }).click();
-  await expect(page).toHaveURL("/tools");
+  await expect(page).toHaveURL("/imagestudio");
   await expect(workspace).toHaveCSS("color-scheme", "dark");
 
   const freshTab = await context.newPage();
   await freshTab.route(/\/_next\/static\/.*\.js(?:\?|$)/, (route) => route.abort());
-  await freshTab.goto("/studio");
+  await freshTab.goto("/imagestudio/screenshotstudio");
   await expect(freshTab.locator(`#${studioThemeRoot}`)).toHaveCSS("color-scheme", "dark");
   await freshTab.close();
 
@@ -48,7 +48,7 @@ test("the saved Studio theme applies before hydration and stays off the landing 
   await expect(toggle).toHaveCount(0);
 
   await studioLink.click();
-  await expect(page).toHaveURL("/tools");
+  await expect(page).toHaveURL("/imagestudio");
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await toggle.click();
   await page.reload();

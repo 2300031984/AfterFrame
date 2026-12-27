@@ -100,7 +100,7 @@ test("the mobile pill fits and uses the reduced-motion preference", async ({ bro
     await expect(navigation.getByRole("link", { name: "Pricing" })).toHaveAttribute("aria-current", "location");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
     await navigation.getByRole("link", { name: "Open Studio" }).tap();
-    await expect(page).toHaveURL(/\/tools$/);
+    await expect(page).toHaveURL(/\/imagestudio$/);
     await expect(page.locator("html")).not.toHaveClass(/\blenis\b/);
     await expect(navigation).toHaveCount(0);
     await expect(page.getByRole("navigation", { name: "Main navigation" })).toHaveCount(0);

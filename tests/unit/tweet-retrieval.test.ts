@@ -1,18 +1,18 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { parseTweetPostUrl } from "../../app/tools/tweet/url-parser";
+import { parseTweetPostUrl } from "../../app/imagestudio/tweetstudio/url-parser";
 import {
   createFxEmbedProvider,
   normalizeFxEmbedResponse,
-} from "../../app/tools/tweet/fxembed-provider";
+} from "../../app/imagestudio/tweetstudio/fxembed-provider";
 import {
   TweetRetrievalError,
   createBoundedPostCache,
   isTweetRetrievalEnabled,
   retrieveTweetPost,
   type TweetRetrievalProvider,
-} from "../../app/tools/tweet/retrieval-provider";
-import { isAllowedMediaUrl } from "../../app/tools/tweet/media";
-import type { TweetPost } from "../../app/tools/tweet/post-data";
+} from "../../app/imagestudio/tweetstudio/retrieval-provider";
+import { isAllowedMediaUrl } from "../../app/imagestudio/tweetstudio/media";
+import type { TweetPost } from "../../app/imagestudio/tweetstudio/post-data";
 
 function buildValidFxPayload(overrides: Record<string, unknown> = {}) {
   return {

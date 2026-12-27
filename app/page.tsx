@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
   description: "Afterframe is a free screenshot styling project for creators. Preview the planned Studio workflow.",
   other: { "page-type": "software", "site-kind": "software" },
-  openGraph: { images: [{ url: "/images/og-horizon.jpg", width: 1200, height: 675, alt: "Original geometric landscape with a blue sky" }] },
+  openGraph: { images: [{ url: "/images/horizon.webp", width: 1672, height: 941, alt: "Original geometric landscape with a blue sky" }] },
 };
 
 export default function HomePage() {

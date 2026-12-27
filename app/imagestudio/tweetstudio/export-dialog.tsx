@@ -7,7 +7,7 @@ import { useExportFeedback } from "../../studio/export-actions";
 import studioStyles from "../../studio/workspace.module.css";
 import {
   buildTweetDefaultFilename,
-  copyTweetToClipboard,
+  copyPng,
   DEFAULT_JPEG_QUALITY,
   encodeTweetExportBlob,
   MAX_TWEET_EXPORT_SIDE,
@@ -28,6 +28,26 @@ interface TweetExportDialogProps {
 }
 
 export function TweetExportDialog({ snapshot, loadArtwork, onClose }: TweetExportDialogProps) {
+  return <ImageExportDialog
+    preview={snapshot.preview}
+    dimensions={snapshot.logicalDimensions}
+    ratio={snapshot.settings.ratio}
+    transparent={snapshot.settings.background.type === "transparent"}
+    defaultName={format => buildTweetDefaultFilename(snapshot.post, format)}
+    encode={(format, scale, quality) => encodeTweetExportBlob(snapshot, format, scale, quality, loadArtwork)}
+    onClose={onClose}
+  />;
+}
+
+export function ImageExportDialog({ preview, dimensions, ratio, transparent, defaultName, encode, onClose }: {
+  preview: HTMLCanvasElement;
+  dimensions: TweetExportSnapshot["logicalDimensions"];
+  ratio: TweetExportSnapshot["settings"]["ratio"];
+  transparent: boolean;
+  defaultName: (format: TweetExportFormat) => string;
+  encode: (format: TweetExportFormat, scale: TweetExportScale, quality: number) => Promise<Blob>;
+  onClose: () => void;
+}) {
   const [format, setFormat] = useState<TweetExportFormat>("png");
   const [scale, setScale] = useState<TweetExportScale>(1);
   const [quality, setQuality] = useState(DEFAULT_JPEG_QUALITY);
@@ -40,13 +60,13 @@ export function TweetExportDialog({ snapshot, loadArtwork, onClose }: TweetExpor
   const closeRef = useRef<HTMLButtonElement>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
 
-  const budget = validateTweetExportBudget(snapshot.logicalDimensions, snapshot.settings.ratio, scale);
-  const filename = customFilename ?? buildTweetDefaultFilename(snapshot.post, format);
+  const budget = validateTweetExportBudget(dimensions, ratio, scale);
+  const filename = customFilename ?? defaultName(format);
 
   useLayoutEffect(() => {
     const canvas = previewCanvasRef.current;
     if (!canvas) return;
-    const source = snapshot.preview;
+    const source = preview;
     const scale = Math.min(1, 960 / Math.max(source.width, source.height));
     canvas.width = Math.max(1, Math.round(source.width * scale));
     canvas.height = Math.max(1, Math.round(source.height * scale));
@@ -62,7 +82,7 @@ export function TweetExportDialog({ snapshot, loadArtwork, onClose }: TweetExpor
       canvas.width = 0;
       canvas.height = 0;
     };
-  }, [snapshot, format]);
+  }, [preview, format]);
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current!;
@@ -84,12 +104,12 @@ export function TweetExportDialog({ snapshot, loadArtwork, onClose }: TweetExpor
     try {
       if (action === "download") {
         const targetName = normalizeExportFilename(filename, format);
-        const blob = await encodeTweetExportBlob(snapshot, format, scale, quality, loadArtwork);
+        const blob = await encode(format, scale, quality);
         triggerBlobDownload(blob, targetName);
         reactMascot("excited", { message: "Yayyy!" });
         setStatus("Download started");
       } else {
-        await copyTweetToClipboard(snapshot, scale, loadArtwork);
+        await copyPng(() => encode("png", scale, 1));
         reactMascot("happy", { message: "Yayyy!" });
         setStatus("Copied");
       }
@@ -148,7 +168,7 @@ export function TweetExportDialog({ snapshot, loadArtwork, onClose }: TweetExpor
         <div className={studioStyles.exportPreviewPane}>
           <div
             className={studioStyles.exportPreviewStage}
-            data-transparent={snapshot.settings.background.type === "transparent" && format !== "jpeg"}
+            data-transparent={transparent && format !== "jpeg"}
           >
             <canvas ref={previewCanvasRef} className={studioStyles.exportPreviewCanvas} data-testid="tweet-export-preview" aria-hidden="true" />
           </div>
@@ -182,7 +202,7 @@ export function TweetExportDialog({ snapshot, loadArtwork, onClose }: TweetExpor
             </span>
             <div className={studioStyles.segmentedThree} role="group" aria-label="Resolution scale">
               {TWEET_EXPORT_SCALES.map((s) => {
-                const candidate = validateTweetExportBudget(snapshot.logicalDimensions, snapshot.settings.ratio, s);
+                const candidate = validateTweetExportBudget(dimensions, ratio, s);
                 return (
                   <button
                     key={s}
@@ -224,7 +244,7 @@ export function TweetExportDialog({ snapshot, loadArtwork, onClose }: TweetExpor
             </label>
           )}
 
-          {snapshot.settings.background.type === "transparent" && format === "jpeg" && (
+          {transparent && format === "jpeg" && (
             <p className={studioStyles.hintText}>
               JPEG does not support transparency; transparent areas export filled with white.
             </p>

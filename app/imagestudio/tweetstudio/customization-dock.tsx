@@ -16,15 +16,15 @@ import styles from "./workspace.module.css";
 
 const PADDING_OPTIONS = [16, 32, 64, 128] as const;
 
-function getPreviewBackgroundStyle(bg: BackgroundConfig): CSSProperties | undefined {
+export function getPreviewBackgroundStyle(bg: BackgroundConfig, thumbnail = false): CSSProperties | undefined {
   if (bg.type === "solid") return { background: bg.value };
   if (bg.type === "gradient") {
     return { background: `linear-gradient(${bg.angle}deg, ${bg.value}, ${bg.secondaryValue})` };
   }
   if (bg.type === "artwork") {
-    const preset = CURATED_ARTWORK.find((item) => item.src === bg.imageUrl);
+    const preset = thumbnail && CURATED_ARTWORK.find((item) => item.src === bg.imageUrl);
     return {
-      backgroundImage: `url(${preset?.previewSrc ?? bg.imageUrl})`,
+      backgroundImage: `url(${preset ? preset.previewSrc : bg.imageUrl})`,
       backgroundSize: "cover",
       backgroundPosition: "center",
     };
@@ -32,14 +32,20 @@ function getPreviewBackgroundStyle(bg: BackgroundConfig): CSSProperties | undefi
   return undefined;
 }
 
-export function CustomizationDock({
+type DockSettings = Pick<TweetCompositionSettings, "background" | "padding">;
+
+export function CustomizationDock<T extends DockSettings & { appearance?: "light" | "dark" }>({
+  first,
+  last,
   dockRef,
   settings,
   onChange,
 }: {
   dockRef: RefObject<HTMLDivElement | null>;
-  settings: TweetCompositionSettings;
-  onChange: (settings: TweetCompositionSettings) => void;
+  first?: React.ReactNode;
+  last?: React.ReactNode;
+  settings: T;
+  onChange: (settings: T) => void;
 }) {
   const [bgOpen, setBgOpen] = useState(false);
   const [pointerBackground, setPointerBackground] = useState(false);
@@ -100,28 +106,29 @@ export function CustomizationDock({
   return (
     <div ref={dockRef} className={styles.dock} role="group" aria-label="Composition customization">
       <div className={styles.dockBar}>
-        <div className={styles.dockGroup}>
-          <span className={styles.groupLabel} id="tweet-card-label">
-            CARD
-          </span>
-          <div
-            className={`${styles.segmented} ${styles.cardSegmented}`}
-            role="group"
-            aria-labelledby="tweet-card-label"
-          >
-            {(["light", "dark"] as const).map((appearance) => (
-              <button
-                type="button"
-                key={appearance}
-                aria-pressed={settings.appearance === appearance}
-                onClick={() => update({ appearance })}
-              >
-                {appearance === "light" ? "Light" : "Dark"}
-              </button>
-            ))}
+        {first ?? (
+          <div className={styles.dockGroup}>
+            <span className={styles.groupLabel} id="tweet-card-label">
+              CARD
+            </span>
+            <div
+              className={`${styles.segmented} ${styles.cardSegmented}`}
+              role="group"
+              aria-labelledby="tweet-card-label"
+            >
+              {(["light", "dark"] as const).map((appearance) => (
+                <button
+                  type="button"
+                  key={appearance}
+                  aria-pressed={settings.appearance === appearance}
+                  onClick={() => update({ appearance })}
+                >
+                  {appearance === "light" ? "Light" : "Dark"}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-
+        )}
         <span className={styles.dockSeparator} aria-hidden="true" />
 
         <div className={styles.dockGroup}>
@@ -147,7 +154,7 @@ export function CustomizationDock({
               aria-haspopup="dialog"
               aria-controls={bgOpen ? "tweet-background-popover" : undefined}
               className={`${styles.bgThumb} ${!bgEnabled ? styles.checker : ""}`}
-              style={bgEnabled ? getPreviewBackgroundStyle(bg) : undefined}
+              style={bgEnabled ? getPreviewBackgroundStyle(bg, true) : undefined}
               onClick={event => {
                 setPointerBackground(event.detail > 0);
                 if (!bgOpen) reactMascot("curious");
@@ -180,6 +187,10 @@ export function CustomizationDock({
             ))}
           </div>
         </div>
+        {last && <>
+          <span className={styles.dockSeparator} aria-hidden="true" />
+          {last}
+        </>}
       </div>
 
       {bgOpen && (
@@ -273,68 +284,11 @@ export function SecondarySettingsMenu({
   onChange: (settings: TweetCompositionSettings) => void;
   onSelectSample: (sampleId: string) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [pointerOpen, setPointerOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    if (!pointerOpen) panelRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
-    const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) {
-        setOpen(false);
-        triggerRef.current?.focus();
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open, pointerOpen]);
-
   const update = (patch: Partial<TweetCompositionSettings>) =>
     onChange({ ...settings, ...patch });
 
   return (
-    <div className={styles.settingsMenu} ref={rootRef} onBlur={event => {
-      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
-    }}>
-      <button
-        ref={triggerRef}
-        type="button"
-        className={styles.settingsTrigger}
-        aria-label="More settings"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-controls={open ? "tweet-more-settings" : undefined}
-        title="More settings"
-        onClick={event => {
-          setPointerOpen(event.detail > 0);
-          if (!open) reactMascot("curious");
-          setOpen((prev) => !prev);
-        }}
-      >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M4 7h16 M4 12h16 M4 17h16 M8 5v4 M15 10v4 M10 15v4" />
-        </svg>
-      </button>
-
-      {open && (
-        <div
-          ref={panelRef}
-          id="tweet-more-settings"
-          role="dialog"
-          aria-label="More settings"
-          className={styles.settingsPopover}
-          data-pointer={pointerOpen}
-        >
+    <SettingsMenu>
           <div className={styles.moreSection}>
             <span className={styles.moreLabel}>Aspect ratio</span>
             <div className={styles.choices} role="group" aria-label="Composition ratios">
@@ -352,18 +306,8 @@ export function SecondarySettingsMenu({
           </div>
 
           <div className={styles.more}>
-            <label>
-              Corner radius <output>{settings.cornerRadius} px</output>
-              <input
-                style={{ "--fill": `${settings.cornerRadius / 32 * 100}%` } as CSSProperties}
-                type="range"
-                aria-label="Corner radius"
-                min={0}
-                max={32}
-                value={settings.cornerRadius}
-                onChange={(event) => update({ cornerRadius: Number(event.target.value) })}
-              />
-            </label>
+            <SettingsRange label="Corner radius" value={settings.cornerRadius} min={0} max={32}
+              onChange={cornerRadius => update({ cornerRadius })} />
             <label>
               Card shadow
               <input
@@ -424,8 +368,93 @@ export function SecondarySettingsMenu({
               Reset appearance
             </button>
           </div>
-        </div>
-      )}
+    </SettingsMenu>
+  );
+}
+
+export function SettingsRange({ label, value, min, max, step = 1, unit = "px", onChange }: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  unit?: string;
+  onChange: (value: number) => void;
+}) {
+  const fill = (value - min) / (max - min) * 100;
+  return (
+    <label>
+      {label} <output>{value}{unit && " " + unit}</output>
+      <input type="range" aria-label={label} min={min} max={max} step={step} value={value}
+        style={{ "--fill": fill + "%" } as CSSProperties}
+        onChange={event => onChange(event.target.valueAsNumber)} />
+    </label>
+  );
+}
+
+export function SettingsMenu({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const [pointerOpen, setPointerOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    if (!pointerOpen) panelRef.current?.querySelector<HTMLElement>('[aria-pressed="true"], select')?.focus();
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, pointerOpen]);
+
+  return (
+    <div className={styles.settingsMenu} ref={rootRef} onBlur={event => {
+      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    }}>
+      <button
+        ref={triggerRef}
+        type="button"
+        className={styles.settingsTrigger}
+        aria-label="More settings"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? "tweet-more-settings" : undefined}
+        title="More settings"
+        onClick={event => {
+          setPointerOpen(event.detail > 0);
+          if (!open) reactMascot("curious");
+          setOpen((prev) => !prev);
+        }}
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M4 7h16 M4 12h16 M4 17h16 M8 5v4 M15 10v4 M10 15v4" />
+        </svg>
+      </button>
+
+      <div
+        ref={panelRef}
+        hidden={!open}
+        inert={!open}
+        id="tweet-more-settings"
+        role="dialog"
+        aria-label="More settings"
+        className={styles.settingsPopover}
+        data-pointer={pointerOpen}
+      >
+        {children}
+      </div>
     </div>
   );
 }

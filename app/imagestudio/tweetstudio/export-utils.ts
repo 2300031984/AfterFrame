@@ -144,31 +144,34 @@ export async function encodeTweetExportBlob(
       fillTransparentWith: format === "jpeg" ? "#ffffff" : undefined,
     });
 
-    const mime = FORMAT_MIME[format];
-    let blob: Blob | null = null;
-    try {
-      blob = await new Promise<Blob | null>((resolve, reject) => {
-        try {
-          canvas.toBlob(resolve, mime, format === "png" ? undefined : quality);
-        } catch (error) {
-          reject(error);
-        }
-      });
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "SecurityError") {
-        throw new Error("Export failed because a media asset blocked canvas access.");
-      }
-      throw new Error(`Could not encode ${format.toUpperCase()} image in this browser.`);
-    }
-
-    if (!blob || blob.type !== mime) {
-      throw new Error(`Could not encode ${format.toUpperCase()} image in this browser.`);
-    }
-    return blob;
+    return await encodeCanvas(canvas, format, quality);
   } finally {
     canvas.width = 0;
     canvas.height = 0;
   }
+}
+
+export async function encodeCanvas(canvas: HTMLCanvasElement, format: TweetExportFormat, quality: number) {
+  const mime = FORMAT_MIME[format];
+  let blob: Blob | null = null;
+  try {
+    blob = await new Promise<Blob | null>((resolve, reject) => {
+      try {
+        canvas.toBlob(resolve, mime, format === "png" ? undefined : quality);
+      } catch (error) {
+        reject(error);
+      }
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "SecurityError") {
+      throw new Error("Export failed because a media asset blocked canvas access.");
+    }
+    throw new Error(`Could not encode ${format.toUpperCase()} image in this browser.`);
+  }
+  if (!blob || blob.type !== mime) {
+    throw new Error(`Could not encode ${format.toUpperCase()} image in this browser.`);
+  }
+  return blob;
 }
 
 export async function copyTweetToClipboard(
@@ -176,6 +179,10 @@ export async function copyTweetToClipboard(
   scale: TweetExportScale,
   loadArtwork?: (src: string) => Promise<HTMLImageElement>,
 ): Promise<void> {
+  return copyPng(() => encodeTweetExportBlob(snapshot, "png", scale, 1, loadArtwork));
+}
+
+export async function copyPng(encode: () => Promise<Blob>) {
   if (typeof window !== "undefined" && !window.isSecureContext) {
     throw new Error("Clipboard image copy requires a secure (HTTPS) connection. Use Download instead.");
   }
@@ -183,7 +190,7 @@ export async function copyTweetToClipboard(
     throw new Error("Clipboard image copy is not supported in this browser. Use Download instead.");
   }
 
-  const pngPromise = encodeTweetExportBlob(snapshot, "png", scale, 1, loadArtwork);
+  const pngPromise = encode();
   try {
     await navigator.clipboard.write([new ClipboardItem({ "image/png": pngPromise })]);
   } catch (error) {

@@ -2,21 +2,15 @@
 
 import { Companion, reactMascot } from "../../../components/mascot-companion";
 
+import styles from "./workspace.module.css";
+import { StudioShell } from "./studio-shell";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { BrandMark } from "../../../components/brand-mark";
-import { Button } from "../../../components/ui";
-import { brand } from "../../../lib/brand";
-import { getStudioTheme, studioThemeRoot } from "../../../lib/theme";
-import { ThemeToggle } from "../../studio/theme-toggle";
-import studioStyles from "../../studio/workspace.module.css";
 import { createTweetEditorState } from "./editor-state";
 import { getPreviewScale, type Dimensions } from "./card-layout";
 import { createLocalImageCache, decodeTweetAssets } from "./media";
 import { postAttribution, postMetadata, type TweetPost } from "./post-data";
 import { loadTweetFonts, renderTweetComposition } from "./renderer";
-import styles from "./workspace.module.css";
 import { CustomizationDock, SecondarySettingsMenu } from "./customization-dock";
 import type { TweetExportSnapshot } from "./export-utils";
 import { createFxEmbedProvider } from "./fxembed-provider";
@@ -37,12 +31,6 @@ function preloadTweetExport() {
 }
 
 const TweetExportDialog = dynamic(loadTweetExportDialog, { ssr: false });
-
-const downloadPath = "M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4";
-
-function initializeTheme(node: HTMLDivElement | null) {
-  if (node) node.dataset.theme = getStudioTheme();
-}
 
 export function TweetWorkspace() {
   const [editor, setEditor] = useState(createTweetEditorState);
@@ -279,20 +267,9 @@ export function TweetWorkspace() {
     stageRef.current?.scrollTo(0, 0);
   }, [post, composition.ratio, composition.padding]);
   return (
-    <div id={studioThemeRoot} className={`${studioStyles.workspace} ${studioStyles.studioPage} ${styles.root}`} ref={initializeTheme} suppressHydrationWarning>
-      <a href="#tweet-canvas" className={studioStyles.skipLink}>Skip to preview</a>
-      <header className={`${studioStyles.toolbar} ${styles.toolbar}`}>
-        <nav className={studioStyles.studioIdentity} aria-label="Tweet Studio navigation">
-          <Link href="/tools" prefetch={false} className={studioStyles.wordmark} aria-label="Back to Tools" title="Back to Tools">
-            <BrandMark />
-          </Link>
-          <h1>Tweet Studio</h1>
-          <Link href="/" prefetch={false} className={studioStyles.studioByline} aria-label="Back to Afterframe">
-            by {brand.wordmark}
-          </Link>
-        </nav>
-        <div className={`${studioStyles.actions} ${styles.actions}`}>
-          <ThemeToggle />
+    <StudioShell title="Tweet Studio" canvasId="tweet-canvas" canExport={!!dimensions && canExport}
+      preload={preloadTweetExport}
+      settings={
           <SecondarySettingsMenu
             settings={composition}
             postId={post.id}
@@ -309,41 +286,28 @@ export function TweetWorkspace() {
               }
             }}
           />
-          <Button
-            className={`${studioStyles.export} ${styles.export}`}
-            disabled={!dimensions || !canExport}
-            aria-haspopup="dialog"
-            title={dimensions ? "Export image" : "Preparing preview…"}
-            onPointerEnter={preloadTweetExport}
-            onFocus={preloadTweetExport}
-            onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
-              if (!dimensions || !prepared || !canExport || !canvasRef.current) return;
-              event.currentTarget.focus();
-              const cachedArtwork =
-                composition.background.type === "artwork" &&
-                resolvedArtworkRef.current?.url === composition.background.imageUrl
-                  ? resolvedArtworkRef.current.image
-                  : null;
-              reactMascot("happy");
-              setExportSnapshot({
-                preview: canvasRef.current,
-                post,
-                settings: {
-                  ...composition,
-                  background: { ...composition.background, image: cachedArtwork },
-                },
-                assets: prepared.assets,
-                logicalDimensions: dimensions,
-              });
-            }}
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d={downloadPath} />
-            </svg>
-            Export
-          </Button>
-        </div>
-      </header>
+      }
+    onExport={(event: React.MouseEvent<HTMLButtonElement>) => {
+      if (!dimensions || !prepared || !canExport || !canvasRef.current) return;
+      event.currentTarget.focus();
+      const cachedArtwork =
+        composition.background.type === "artwork" &&
+        resolvedArtworkRef.current?.url === composition.background.imageUrl
+          ? resolvedArtworkRef.current.image
+          : null;
+      reactMascot("happy");
+      setExportSnapshot({
+        preview: canvasRef.current,
+        post,
+        settings: {
+          ...composition,
+          background: { ...composition.background, image: cachedArtwork },
+        },
+        assets: prepared.assets,
+        logicalDimensions: dimensions,
+      });
+    }}
+    >
       <main className={styles.main}>
         <div className={styles.inputArea}>
           {retrievalEnabled && <form
@@ -477,6 +441,6 @@ export function TweetWorkspace() {
           onClose={() => setExportSnapshot(null)}
         />
       )}
-    </div>
+    </StudioShell>
   );
 }

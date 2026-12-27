@@ -6,12 +6,13 @@ The geometric replacement assets below were created for this release from simple
 
 | Paths | Original replacement |
 | --- | --- |
-| `public/images/horizon.webp`, `public/images/horizon-preview.webp`, `public/images/og-horizon.jpg`, `public/images/studio-backdrop.webp` | Blue geometric landscape and resized derivatives |
-| `public/images/forest-4k.webp`, `public/images/flowering-mountain.webp` | Warm geometric woodland landscape and preview |
+| `public/images/horizon.webp`, `public/images/horizon-preview.webp` | Blue geometric landscape and resized derivatives |
+| `public/images/forest-4k.webp`, `public/images/forest-preview.webp` | Warm geometric woodland landscape and preview |
 | `public/images/flowering-mountain.webp` | Owner-provided mountain and cherry blossom artwork for the support banner |
 | `public/images/hero-sunset.webp` | Sunset-colored geometric landscape |
 | `public/images/studio-sample.webp` | Fictional terminal build output |
 | `public/images/screenshot-studio-preview.webp` | Sample terminal over the owner-generated cloudy meadow |
+| `public/images/code-studio-preview.webp` | Code Studio TypeScript sample in the Gotham theme |
 | `public/images/tweet-studio-preview.webp` | Illustration of the sample post card |
 | `public/images/creator-avatar.webp` | Creator-provided X profile portrait |
 | `public/images/tweet-sample-avatar.svg`, `app/icon.svg` | Original monogram and overlapping-frame icons |

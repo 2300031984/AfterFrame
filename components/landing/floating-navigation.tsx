@@ -145,7 +145,7 @@ export function FloatingNavigation() {
             </a>
           ))}
         </div>
-        <Link className={styles.cta} href="/tools">Open Studio</Link>
+        <Link className={styles.cta} href="/imagestudio">Open Studio</Link>
       </nav>
     </LayoutGroup>
   );

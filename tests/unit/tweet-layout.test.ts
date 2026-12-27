@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { getPreviewScale, layoutTweetCard, TWEET_LINE_HEIGHTS, wrapText } from "../../app/tools/tweet/card-layout";
-import { createTweetEditorState } from "../../app/tools/tweet/editor-state";
-import { postAttribution, postMetadata, SAMPLE_POST } from "../../app/tools/tweet/post-data";
+import { getPreviewScale, layoutTweetCard, TWEET_LINE_HEIGHTS, wrapText } from "../../app/imagestudio/tweetstudio/card-layout";
+import { createTweetEditorState } from "../../app/imagestudio/tweetstudio/editor-state";
+import { postAttribution, postMetadata, SAMPLE_POST } from "../../app/imagestudio/tweetstudio/post-data";
 import { LONG_POST, MEDIA_POST } from "../fixtures/tweet-posts";
 
 const segments = new Intl.Segmenter(undefined, { granularity: "grapheme" });

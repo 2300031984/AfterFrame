@@ -265,8 +265,8 @@ export function StudioWorkspace() {
       setZoom("fit");
       setIsCropping(false);
       setComparing(false);
-      if (window.location.pathname !== "/studio/screenshotstudio") {
-        window.history.pushState(null, "", "/studio/screenshotstudio");
+      if (new URLSearchParams(window.location.search).get("edit") !== "1") {
+        window.history.pushState(null, "", "/imagestudio/screenshotstudio?edit=1");
       }
     } catch (error) {
       if (!request.signal.aborted) {
@@ -291,7 +291,8 @@ export function StudioWorkspace() {
 
   useEffect(() => {
     function handlePopState() {
-      if (window.location.pathname === "/studio" && activeSource.current) {
+      const editing = new URLSearchParams(window.location.search).get("edit") === "1";
+      if (!editing && activeSource.current) {
         URL.revokeObjectURL(activeSource.current.url);
         activeSource.current = null;
         if (recoveredUrlRef.current) {
@@ -306,8 +307,8 @@ export function StudioWorkspace() {
         reactMascot("idle");
         dispatch({ type: "CLEAR_SOURCE" });
         resetAdjustedSourceCache();
-      } else if (window.location.pathname === "/studio/screenshotstudio" && !activeSource.current) {
-        window.history.replaceState(null, "", "/studio");
+      } else if (editing && !activeSource.current) {
+        window.history.replaceState(null, "", "/imagestudio/screenshotstudio");
       }
     }
 
@@ -502,7 +503,7 @@ export function StudioWorkspace() {
             <span>{brand.wordmark}</span>
           </Link>
           <span className={styles.identityDivider} aria-hidden="true">/</span>
-          <Link href="/tools" prefetch={false} className={styles.toolsLink} aria-label="Back to Image Studio">Tools</Link>
+          <Link href="/imagestudio" prefetch={false} className={styles.toolsLink} aria-label="Back to Image Studio">Tools</Link>
           <span className={styles.identityDivider} aria-hidden="true">/</span>
           <span className={styles.identityLabel}>Studio</span>
         </div>

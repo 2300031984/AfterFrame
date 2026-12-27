@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createDefaultComposition } from "../../app/tools/tweet/editor-state";
+import { createDefaultComposition } from "../../app/imagestudio/tweetstudio/editor-state";
 import {
   buildTweetDefaultFilename,
   copyTweetToClipboard,
@@ -7,8 +7,8 @@ import {
   getTweetExportDimensions,
   validateTweetExportBudget,
   type TweetExportSnapshot,
-} from "../../app/tools/tweet/export-utils";
-import { SAMPLE_POST, type TweetPost } from "../../app/tools/tweet/post-data";
+} from "../../app/imagestudio/tweetstudio/export-utils";
+import { SAMPLE_POST, type TweetPost } from "../../app/imagestudio/tweetstudio/post-data";
 
 function makeSnapshot(overrides: Partial<TweetExportSnapshot> = {}): TweetExportSnapshot {
   return {

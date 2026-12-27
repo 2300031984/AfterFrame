@@ -36,9 +36,9 @@ test("the landing page and Studio navigate and retain the light theme", async ({
   }
   await expect(studioLink).toHaveCSS("outline-style", "solid");
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL("/tools");
+  await expect(page).toHaveURL("/imagestudio");
   await page.getByRole("link", { name: "Open Screenshot Studio" }).click();
-  await expect(page).toHaveURL("/studio");
+  await expect(page).toHaveURL("/imagestudio/screenshotstudio");
   await expect(page).toHaveTitle("Afterframe Studio");
   await expect(page.getByRole("heading", { name: "Style your screenshot." })).toBeVisible();
   await expect(page.locator("html")).toHaveCSS("color-scheme", "light");

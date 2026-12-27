@@ -1,6 +1,6 @@
 # Architecture
 
-Afterframe is a Next.js App Router application. React client components handle editor interactions. The routes are `app/page.tsx` (landing), `app/studio/page.tsx` and `app/studio/screenshotstudio/page.tsx` (Screenshot Studio), `app/tools/page.tsx` (discovery), and `app/tools/tweet/page.tsx` (experimental Tweet Studio).
+Afterframe is a Next.js App Router application. React client components handle editor interactions. The routes are `app/page.tsx` (landing), `app/imagestudio/screenshotstudio/page.tsx` (Screenshot Studio), `app/imagestudio/page.tsx` (discovery), and `app/imagestudio/tweetstudio/page.tsx` (experimental Tweet Studio), and `app/imagestudio/codestudio/page.tsx` (Code Studio).
 
 ## Screenshot Studio
 
@@ -12,7 +12,7 @@ Afterframe is a Next.js App Router application. React client components handle e
 
 ## Tweet Studio
 
-`app/tools/tweet/workspace.tsx` manages post and composition state from `editor-state.ts`. `card-layout.ts` measures the post and `renderer.ts` draws it using local or decoded media from `media.ts`. `export-utils.ts` handles PNG/JPEG export. `retrieval-provider.ts` abstracts optional retrieval, implemented in `fxembed-provider.ts`; `url-parser.ts` validates supported post URLs. Local sample posts live in `sample-posts.ts`.
+`app/imagestudio/tweetstudio/workspace.tsx` manages post and composition state from `editor-state.ts`. `card-layout.ts` measures the post and `renderer.ts` draws it using local or decoded media from `media.ts`. `export-utils.ts` handles PNG/JPEG export. `retrieval-provider.ts` abstracts optional retrieval, implemented in `fxembed-provider.ts`; `url-parser.ts` validates supported post URLs. Local sample posts live in `sample-posts.ts`.
 
 Set `NEXT_PUBLIC_ENABLE_EXPERIMENTAL_TWEET_RETRIEVAL=false` at build time to disable production retrieval. Development permits experimental retrieval. Tweet Studio is marked noindex and absent from the sitemap.
 
@@ -27,8 +27,8 @@ Set `NEXT_PUBLIC_ENABLE_EXPERIMENTAL_TWEET_RETRIEVAL=false` at build time to dis
 | Import validation or object URL lifetime | `app/studio/image-source.ts` and `workspace.tsx` |
 | Screenshot framing, cropping or redaction | `app/studio/renderer.ts`, `privacy-utils.ts` and the relevant editor panel |
 | Image formats and clipboard export | `app/studio/export-utils.ts` and `export-dialog.tsx` |
-| Tweet card layout and media | `app/tools/tweet/card-layout.ts`, `renderer.ts` and `media.ts` |
-| Experimental retrieval | `app/tools/tweet/retrieval-provider.ts`, `fxembed-provider.ts` and `url-parser.ts` |
+| Tweet card layout and media | `app/imagestudio/tweetstudio/card-layout.ts`, `renderer.ts` and `media.ts` |
+| Experimental retrieval | `app/imagestudio/tweetstudio/retrieval-provider.ts`, `fxembed-provider.ts` and `url-parser.ts` |
 | Landing and shared styling | `components/landing/`, `app/globals.css` and the relevant CSS Module |
 
 Vitest tests under `tests/unit/` cover pure logic. Playwright tests under `tests/browser/` cover workflows and pixels in Chromium. Browser fixture modules are served through intercepted test routes only. See [contributing](../CONTRIBUTING.md) for test commands.

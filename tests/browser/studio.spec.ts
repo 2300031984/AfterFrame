@@ -12,7 +12,7 @@ async function selectTool(page: Page, name: string) {
 }
 
 test("Studio exposes editing categories, an empty canvas, and a local image preview", async ({ page }) => {
-  await page.goto("/studio");
+  await page.goto("/imagestudio/screenshotstudio");
   await expect(page.getByRole("heading", { name: "Style your screenshot." })).toBeVisible();
   await expect(page.getByRole("button", { name: "Export" })).toHaveCount(0);
   const tools = page.getByRole("navigation", { name: "Editing tools" });
@@ -22,7 +22,7 @@ test("Studio exposes editing categories, an empty canvas, and a local image prev
   await page.getByRole("button", { name: "Choose image" }).click();
   const chooser = await chooserPromise;
   await chooser.setFiles("public/images/studio-sample.webp");
-  await expect(page).toHaveURL("/studio/screenshotstudio");
+  await expect(page).toHaveURL("/imagestudio/screenshotstudio?edit=1");
   const image = page.getByRole("img", { name: "studio-sample.webp" });
   await expect(image).toHaveJSProperty("complete", true);
   expect(await image.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBeGreaterThan(0);
@@ -48,7 +48,7 @@ test("Studio exposes editing categories, an empty canvas, and a local image prev
 test("Studio previews dropped and pasted images", async ({ page }) => {
   const { readFile } = await import("node:fs/promises");
   const pixels = Array.from(await readFile("public/images/studio-sample.webp"));
-  await page.goto("/studio");
+  await page.goto("/imagestudio/screenshotstudio");
   const canvas = page.getByRole("main", { name: "Afterframe Studio" });
   const dropData = await page.evaluateHandle((bytes) => {
     const data = new DataTransfer();
@@ -65,7 +65,9 @@ test("Studio previews dropped and pasted images", async ({ page }) => {
     return data;
   }, pixels);
   await page.evaluate((clipboardData) => {
-    document.body.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+    const event = new ClipboardEvent("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "clipboardData", { value: clipboardData });
+    document.body.dispatchEvent(event);
   }, pasteData);
   await expect(canvas.getByRole("img", { name: "pasted.webp" })).toHaveAttribute("src", /^blob:/);
   await pasteData.dispose();
@@ -97,12 +99,12 @@ test("Studio validates replacements before releasing the current original", asyn
     if (url.pathname.startsWith("/_next/static/") && !url.search) return;
     if (bundledAssets.has(url.pathname) && !url.search) return;
     if (url.pathname === "/icon.svg" && /^\?icon\.[a-z0-9]+\.svg$/.test(url.search)) return;
-    if (["/", "/studio", "/studio/screenshotstudio", "/tools", "/tools/tweet", "/icon.svg"].includes(url.pathname)
+    if (["/", "/imagestudio/screenshotstudio", "/imagestudio", "/imagestudio/tweetstudio", "/icon.svg"].includes(url.pathname)
       && (!url.search || (url.searchParams.size === 1 && url.searchParams.has("_rsc")))) return;
     unexpectedRequests.push(url.pathname);
   });
 
-  await page.goto("/studio");
+  await page.goto("/imagestudio/screenshotstudio");
   const input = page.locator('input[type="file"]');
   const canvas = page.getByRole("main", { name: "Afterframe Studio" });
   const fixture = async (type: string, width: number, height: number) => Buffer.from(await page.evaluate(
@@ -161,7 +163,7 @@ test("Studio validates replacements before releasing the current original", asyn
 });
 
 test("Studio renders live composition canvas, zoom controls, and theme-independent output", async ({ page }) => {
-  await page.goto("/studio");
+  await page.goto("/imagestudio/screenshotstudio");
   await page.locator('input[type="file"]').setInputFiles("public/images/studio-sample.webp");
 
   const canvas = page.getByTestId("studio-render-canvas");
@@ -184,7 +186,7 @@ test("Studio renders live composition canvas, zoom controls, and theme-independe
 });
 
 test("Studio lands on Frame, switches window frame presets, and updates canvas output", async ({ page }) => {
-  await page.goto("/studio");
+  await page.goto("/imagestudio/screenshotstudio");
   await page.locator('input[type="file"]').setInputFiles("public/images/studio-sample.webp");
 
   const canvas = page.getByTestId("studio-render-canvas");
@@ -216,7 +218,7 @@ test("Studio lands on Frame, switches window frame presets, and updates canvas o
 });
 
 test("Studio updates backgrounds, transparency checkerboard, and composition padding", async ({ page }) => {
-  await page.goto("/studio");
+  await page.goto("/imagestudio/screenshotstudio");
   await page.locator('input[type="file"]').setInputFiles("public/images/studio-sample.webp");
 
   const canvas = page.getByTestId("studio-render-canvas");
@@ -245,7 +247,7 @@ test("Studio updates backgrounds, transparency checkerboard, and composition pad
 });
 
 test("Studio supports manual cropping with react-image-crop, aspect ratios, apply, and reset", async ({ page }) => {
-  await page.goto("/studio");
+  await page.goto("/imagestudio/screenshotstudio");
   await page.locator('input[type="file"]').setInputFiles("public/images/studio-sample.webp");
   await expect(page.getByText("Output 704 × 450 px")).toBeVisible();
 
@@ -287,7 +289,7 @@ test("Studio supports manual cropping with react-image-crop, aspect ratios, appl
 });
 
 test("Studio switches platform canvas presets and custom dimensions", async ({ page }) => {
-  await page.goto("/studio");
+  await page.goto("/imagestudio/screenshotstudio");
   await page.locator('input[type="file"]').setInputFiles("public/images/studio-sample.webp");
 
   await selectTool(page, "Output size");
@@ -311,7 +313,7 @@ test("Studio switches platform canvas presets and custom dimensions", async ({ p
 });
 
 test("Studio applies isolated photo adjustments, compare toggle, rotation, and reset", async ({ page }) => {
-  await page.goto("/studio");
+  await page.goto("/imagestudio/screenshotstudio");
   await page.locator('input[type="file"]').setInputFiles("public/images/studio-sample.webp");
 
   const canvas = page.getByTestId("studio-render-canvas");
@@ -358,7 +360,7 @@ test("Studio applies isolated photo adjustments, compare toggle, rotation, and r
 });
 
 test("Studio supports Ctrl+Z undo/redo and confirms reset all", async ({ page }) => {
-  await page.goto("/studio");
+  await page.goto("/imagestudio/screenshotstudio");
   await page.locator('input[type="file"]').setInputFiles("public/images/studio-sample.webp");
 
   const canvas = page.getByTestId("studio-render-canvas");
@@ -385,7 +387,7 @@ test("Studio supports Ctrl+Z undo/redo and confirms reset all", async ({ page })
 });
 
 test("Studio adds solid, blur, and pixelate privacy masks aligned with content and deletes them", async ({ page }) => {
-  await page.goto("/studio");
+  await page.goto("/imagestudio/screenshotstudio");
   await page.locator('input[type="file"]').setInputFiles("public/images/studio-sample.webp");
 
   const canvas = page.getByTestId("studio-render-canvas");
@@ -417,7 +419,7 @@ test("Studio adds solid, blur, and pixelate privacy masks aligned with content a
 });
 
 test("Studio exports PNG/JPEG/WebP locally at exact dimensions and preserves transparency", async ({ page }) => {
-  await page.goto("/studio");
+  await page.goto("/imagestudio/screenshotstudio");
   await page.locator('input[type="file"]').setInputFiles("public/images/studio-sample.webp");
 
   // Enable transparent background so PNG export checks alpha preservation
@@ -488,7 +490,7 @@ test("Studio exports PNG/JPEG/WebP locally at exact dimensions and preserves tra
 });
 
 test("Studio fits desktop, tablet, and mobile viewports without overflow and manages dialog focus", async ({ page }) => {
-  await page.goto("/studio");
+  await page.goto("/imagestudio/screenshotstudio");
   await page.locator('input[type="file"]').setInputFiles("public/images/studio-sample.webp");
 
   const canvas = page.getByTestId("studio-render-canvas");
@@ -520,7 +522,7 @@ test("Studio completes the full release workflow: upload, edit across categories
   });
 
   // 1-2. Open Studio & upload a portrait fixture with outer whitespace
-  await page.goto("/studio");
+  await page.goto("/imagestudio/screenshotstudio");
   const portraitPng = Buffer.from(
     await page.evaluate(() => {
       const c = document.createElement("canvas");
@@ -610,7 +612,7 @@ test("Studio completes the full release workflow: upload, edit across categories
 });
 
 test("wide 2× exports use the effective dimensions in the options, filename, feedback and PNG bytes", async ({ page }) => {
-  await page.goto("/studio");
+  await page.goto("/imagestudio/screenshotstudio");
   const pixels = await page.evaluate(() => {
     const canvas = document.createElement("canvas");
     canvas.width = 5000;
@@ -641,9 +643,10 @@ test("wide 2× exports use the effective dimensions in the options, filename, fe
   await expect(dialog.getByRole("button", { name: "1× (5064 × 228)" })).toBeVisible();
 });
 
-test("direct Copy PNG uses 1× defaults and writes a decodable PNG to the clipboard", async ({ page, context }) => {
+test("direct Copy PNG uses 1× defaults and writes a decodable PNG to the clipboard", async ({ page, context, browserName }) => {
+  test.skip(browserName !== "chromium", "Playwright clipboard permission overrides require Chromium.");
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("/studio");
+  await page.goto("/imagestudio/screenshotstudio");
   await page.locator('input[type="file"]').setInputFiles("public/images/studio-sample.webp");
 
   const trigger = page.getByRole("button", { name: "Export", exact: true });
@@ -688,7 +691,7 @@ test("direct Copy PNG uses 1× defaults and writes a decodable PNG to the clipbo
 });
 
 test("Export traps and restores focus and keeps actions reachable through landscape overflow", async ({ page }) => {
-  await page.goto("/studio");
+  await page.goto("/imagestudio/screenshotstudio");
   await page.locator('input[type="file"]').setInputFiles("public/images/studio-sample.webp");
   const trigger = page.getByRole("button", { name: "Export", exact: true });
 
@@ -721,7 +724,7 @@ test("Export traps and restores focus and keeps actions reachable through landsc
 });
 
 test("the workspace keeps the preview and selected inspector usable across baseline viewports", async ({ page }) => {
-  await page.goto("/studio");
+  await page.goto("/imagestudio/screenshotstudio");
   await page.locator('input[type="file"]').setInputFiles("public/images/studio-sample.webp");
   const canvas = page.getByTestId("studio-render-canvas");
   const stage = page.getByRole("region", { name: "Image preview" });
@@ -775,7 +778,7 @@ test("the workspace keeps the preview and selected inspector usable across basel
 
 test("named tools distinguish cropping from output sizing and work through the expandable dock", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/studio");
+  await page.goto("/imagestudio/screenshotstudio");
   await page.locator('input[type="file"]').first().setInputFiles("public/images/studio-sample.webp");
   const nav = page.getByRole("navigation", { name: "Editing tools" });
   const more = nav.getByRole("button", { name: "More", exact: true });
@@ -824,7 +827,7 @@ test("named tools distinguish cropping from output sizing and work through the e
 
 test("the import screen opens the sample as an editable local document", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/studio");
+  await page.goto("/imagestudio/screenshotstudio");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Skip to canvas" })).toBeFocused();
   await expect(page.getByRole("button", { name: "Try a sample" })).toBeInViewport({ ratio: 1 });

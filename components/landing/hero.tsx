@@ -58,7 +58,7 @@ export function Hero() {
                 }
               `}
             >
-              <Button className="btn" href="/tools">Open Studio</Button>
+              <Button className="btn" href="/imagestudio">Open Studio</Button>
             </BorderBeam>
             <p><EncryptedText text="Free forever. No account required." /></p>
           </div>

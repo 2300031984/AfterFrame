@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("dragging stays below the editor and position survives navigation", async ({ page }) => {
-  await page.goto("/studio");
+  await page.goto("/imagestudio/screenshotstudio");
   const mascot = page.getByRole("button", { name: "Dismiss mascot message" });
   await expect(mascot.locator("..")).toHaveAttribute("data-side", "left");
   await expect(mascot).toBeVisible();
@@ -14,7 +14,7 @@ test("dragging stays below the editor and position survives navigation", async (
   expect(moved.x).toBeLessThan(start.x);
   expect(moved.x).toBeGreaterThanOrEqual(0);
   expect(moved.y).toBeGreaterThan(500);
-  await page.goto("/tools/tweet");
+  await page.goto("/imagestudio/tweetstudio");
   await expect(mascot).toBeVisible();
   await expect.poll(async () => (await mascot.boundingBox())!.x).toBeCloseTo(moved.x);
   await page.setViewportSize({ width: 390, height: 800 });
@@ -35,7 +35,7 @@ test("landing mascot ignores saved positions and stays fixed during a drag", asy
   await page.mouse.move(100, 100, { steps: 5 });
   await page.mouse.up();
   expect((await mascot.boundingBox())!.x).toBe(start.x);
-  await page.goto("/tools");
+  await page.goto("/imagestudio");
   await expect(mascot).toBeVisible();
   await expect.poll(async () => (await mascot.boundingBox())!.x).toBeLessThan(30);
 });
@@ -43,7 +43,7 @@ test("landing mascot ignores saved positions and stays fixed during a drag", asy
 test("studio reactions follow upload and export with reduced motion", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/studio");
+  await page.goto("/imagestudio/screenshotstudio");
   const face = page.getByRole("button", { name: "Dismiss mascot message" }).locator("svg");
   await expect(face).toHaveCSS("animation-name", "none");
   await page.locator('input[type="file"]').setInputFiles("public/images/studio-sample.webp");
@@ -100,7 +100,7 @@ test("the bottom companion greets new and returning visitors", async ({ page }) 
 });
 
 test("eyes follow the pointer and settle when motion is reduced", async ({ page }) => {
-  await page.goto("/studio");
+  await page.goto("/imagestudio/screenshotstudio");
   const mascot = page.getByRole("button", { name: "Dismiss mascot message" });
   await mascot.click();
   const eyes = mascot.locator("[data-gaze] g");
@@ -118,7 +118,7 @@ test("eyes follow the pointer and settle when motion is reduced", async ({ page 
 test("Tweet Studio keeps Moo clear of the dock after restore, drag and resize", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => localStorage.setItem("mascot-position", "0.5"));
-  await page.goto("/tools/tweet");
+  await page.goto("/imagestudio/tweetstudio");
   const moo = page.getByRole("button", { name: "Dismiss mascot message" });
   const dock = page.getByRole("group", { name: "Composition customization" });
   const clear = async () => {

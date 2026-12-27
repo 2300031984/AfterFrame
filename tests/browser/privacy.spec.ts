@@ -15,7 +15,7 @@ test("solid redaction protects preview and encoded pixels across overlapping eff
       }).outputText,
     });
   });
-  await page.goto("/studio");
+  await page.goto("/imagestudio/screenshotstudio");
   const failures = await page.evaluate(async () => {
     const base = location.origin + "/__privacy-fixture";
     const { renderComposition } = await import(base + "/renderer") as typeof import("../../app/studio/renderer");

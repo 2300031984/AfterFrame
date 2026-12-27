@@ -4,7 +4,7 @@
 
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-[afterframe.live](https://afterframe.live) · [Screenshot Studio](https://afterframe.live/studio) · [Roadmap](ROADMAP.md)
+[afterframe.live](https://afterframe.live) · [Screenshot Studio](https://afterframe.live/imagestudio/screenshotstudio) · [Roadmap](ROADMAP.md)
 
 ![Screenshot Studio sample illustration](public/images/screenshot-studio-preview.webp)
 
@@ -14,6 +14,7 @@
 | --- | --- | --- |
 | Screenshot Studio | Available | Style screenshots with window frames, backgrounds and layouts. Crop, rotate, adjust, redact and export. |
 | Tweet Studio | Experimental | Load a public X post with up to four photos. Customize the card and export PNG or JPEG. |
+| Code Studio | Available | Edit and style code snippets, then export PNG or JPEG or copy an image. |
 
 ### Screenshot Studio features
 
@@ -69,8 +70,8 @@ On Linux, use `pnpm exec playwright install --with-deps chromium` if browser sys
 
 ```text
 app/
-  studio/        Screenshot Studio
-  tools/tweet/   Experimental Tweet Studio
+  imagestudio/  Image Studio directory and all three tools
+  studio/       Screenshot editor and shared image utilities
 components/     Shared UI and landing page
 lib/            Brand and theme utilities
 public/         Local assets and license notices

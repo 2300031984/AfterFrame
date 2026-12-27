@@ -7,9 +7,9 @@ import { LONG_POST, MEDIA_POST } from "../fixtures/tweet-posts";
 test("Tweet Studio opens from discovery, keeps a local sample and preserves the theme", async ({ page }) => {
   const requests: string[] = [];
   page.on("request", request => requests.push(request.url()));
-  await page.goto("/tools");
+  await page.goto("/imagestudio");
   await page.getByRole("link", { name: "Open Tweet Studio" }).click();
-  await expect(page).toHaveURL("/tools/tweet");
+  await expect(page).toHaveURL("/imagestudio/tweetstudio");
   await expect(page.getByRole("heading", { name: "Tweet Studio" })).toBeVisible();
   const canvas = page.getByTestId("tweet-render-canvas");
   await expect(canvas).toBeVisible();
@@ -20,7 +20,7 @@ test("Tweet Studio opens from discovery, keeps a local sample and preserves the 
   await expect(page.locator("#studio-workspace")).toHaveCSS("color-scheme", "dark");
   expect(await canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL())).toBe(before);
   await page.getByRole("link", { name: "Back to Tools" }).click();
-  await expect(page).toHaveURL("/tools");
+  await expect(page).toHaveURL("/imagestudio");
   await expect(page.locator("#studio-workspace")).toHaveCSS("color-scheme", "dark");
   await page.getByRole("link", { name: "Open Tweet Studio" }).click();
   await expect(theme).toHaveAttribute("aria-pressed", "true");
@@ -28,7 +28,7 @@ test("Tweet Studio opens from discovery, keeps a local sample and preserves the 
 });
 
 test("Tweet Studio fits all requested widths and keeps logical preview dimensions stable", async ({ page }) => {
-  await page.goto("/tools/tweet");
+  await page.goto("/imagestudio/tweetstudio");
   const canvas = page.getByTestId("tweet-render-canvas");
   await expect(canvas).toBeVisible();
   const dimensions = await canvas.evaluate((el: HTMLCanvasElement) => [el.width, el.height]);
@@ -114,7 +114,7 @@ test("Tweet Studio fits all requested widths and keeps logical preview dimension
 
 test("phone preview can be inspected at full size without changing the output", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/tools/tweet");
+  await page.goto("/imagestudio/tweetstudio");
   const canvas = page.getByTestId("tweet-render-canvas");
   const stage = page.getByLabel("Composition preview", { exact: true });
   await page.getByRole("button", { name: "View at 100%" }).click();
@@ -133,8 +133,8 @@ test("phone preview can be inspected at full size without changing the output", 
 test("the browser renderer draws long posts and local media deterministically", async ({ page }, testInfo) => {
   // Serve only the renderer's real TypeScript modules through Playwright, keeping fixtures off production routes.
   const modules = new Set([
-    "app/tools/tweet/renderer", "app/tools/tweet/card-layout", "app/tools/tweet/editor-state",
-    "app/tools/tweet/post-data", "app/tools/tweet/media", "app/studio/canvas-primitives", "app/studio/style-presets",
+    "app/imagestudio/tweetstudio/renderer", "app/imagestudio/tweetstudio/card-layout", "app/imagestudio/tweetstudio/editor-state",
+    "app/imagestudio/tweetstudio/post-data", "app/imagestudio/tweetstudio/media", "app/studio/canvas-primitives", "app/studio/style-presets",
   ]);
   await page.route("**/__tweet-fixture/**", async route => {
     const path = new URL(route.request().url()).pathname.slice("/__tweet-fixture/".length);
@@ -144,13 +144,13 @@ test("the browser renderer draws long posts and local media deterministically", 
     await route.fulfill({ contentType: "text/javascript", body: js });
   });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/tools/tweet");
+  await page.goto("/imagestudio/tweetstudio");
   await expect(page.getByTestId("tweet-render-canvas")).toBeVisible();
   const result = await page.evaluate(async ({ long, media }) => {
-    const moduleBase = `${location.origin}/__tweet-fixture/app/tools/tweet`;
-    const { renderTweetComposition, loadTweetFonts } = await import(`${moduleBase}/renderer`) as typeof import("../../app/tools/tweet/renderer");
-    const { createTweetEditorState } = await import(`${moduleBase}/editor-state`) as typeof import("../../app/tools/tweet/editor-state");
-    const { decodeTweetAssets } = await import(`${moduleBase}/media`) as typeof import("../../app/tools/tweet/media");
+    const moduleBase = `${location.origin}/__tweet-fixture/app/imagestudio/tweetstudio`;
+    const { renderTweetComposition, loadTweetFonts } = await import(`${moduleBase}/renderer`) as typeof import("../../app/imagestudio/tweetstudio/renderer");
+    const { createTweetEditorState } = await import(`${moduleBase}/editor-state`) as typeof import("../../app/imagestudio/tweetstudio/editor-state");
+    const { decodeTweetAssets } = await import(`${moduleBase}/media`) as typeof import("../../app/imagestudio/tweetstudio/media");
     await loadTweetFonts();
     const results = [];
     for (const [name, post] of [["long", long], ["media", media]] as const) {
@@ -185,7 +185,7 @@ test("the browser renderer draws long posts and local media deterministically", 
 });
 
 test("customization renders real canvas pixels, preserves samples and resets appearance", async ({ page }) => {
-  await page.goto("/tools/tweet");
+  await page.goto("/imagestudio/tweetstudio");
   const canvas = page.getByTestId("tweet-render-canvas");
   await expect(canvas).toBeVisible();
   const pixel = (x: number, y: number) => canvas.evaluate((el: HTMLCanvasElement, point) => Array.from(el.getContext("2d")!.getImageData(point.x, point.y, 1, 1).data), { x, y });
@@ -282,7 +282,7 @@ test("customization renders real canvas pixels, preserves samples and resets app
 });
 
 
-test("high-DPI preview preserves the logical composition and sharpens its raster", async ({ browser, baseURL }, testInfo) => {
+test("high-DPI preview preserves the logical composition and sharpens its raster", async ({ browser, baseURL, browserName }, testInfo) => {
   const logicalSizes: string[] = [];
   const cssSizes: number[][] = [];
   const backingSizes: number[][] = [];
@@ -290,7 +290,7 @@ test("high-DPI preview preserves the logical composition and sharpens its raster
     const context = await browser.newContext({ baseURL, viewport: { width: 1366, height: 768 }, deviceScaleFactor });
     try {
       const page = await context.newPage();
-      await page.goto("/tools/tweet");
+      await page.goto("/imagestudio/tweetstudio");
       const canvas = page.getByTestId("tweet-render-canvas");
       const caption = page.getByTestId("tweet-composition-dimensions");
       await expect(canvas).toBeVisible();
@@ -315,7 +315,7 @@ test("high-DPI preview preserves the logical composition and sharpens its raster
       }).toBe(true);
       expect(await canvas.evaluate((el: HTMLCanvasElement) => [el.width, el.height])).toEqual(actual);
       await page.screenshot({ path: testInfo.outputPath(`landscape-dpr-${deviceScaleFactor}.png`) });
-      if (deviceScaleFactor === 1) {
+      if (deviceScaleFactor === 1 && browserName === "chromium") {
         const cdp = await context.newCDPSession(page);
         // CDP changes DPR silently when the viewport is identical. Model a display move with a resize.
         await cdp.send("Emulation.setDeviceMetricsOverride", { width: 843, height: 390, deviceScaleFactor: 2, mobile: false });
@@ -367,7 +367,7 @@ test("Tweet Studio exports valid PNG and JPEG at 1x/2x/3x, preserves alpha, and 
   });
 
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/tools/tweet");
+  await page.goto("/imagestudio/tweetstudio");
   await expect(page.getByTestId("tweet-render-canvas")).toBeVisible();
 
   // Switch to Transparent background + Dark card + 16:9 ratio
@@ -482,7 +482,7 @@ test("Tweet Studio exports valid PNG and JPEG at 1x/2x/3x, preserves alpha, and 
 });
 
 test("changing the URL cancels retrieval and hidden failed photos allow export", async ({ page }) => {
-  await page.goto("/tools/tweet");
+  await page.goto("/imagestudio/tweetstudio");
   const input = page.getByRole("textbox", { name: "X post URL" });
   test.skip(process.env.NEXT_PUBLIC_ENABLE_EXPERIMENTAL_TWEET_RETRIEVAL === "false", "Retrieval disabled for this build");
   await expect(input).toBeVisible();
@@ -537,7 +537,7 @@ test("rejects a wrong post, cancels photo loading and retries failed media safel
       headers: { "access-control-allow-origin": "*" },
     });
   });
-  await page.goto("/tools/tweet");
+  await page.goto("/imagestudio/tweetstudio");
   const input = page.getByRole("textbox", { name: "X post URL" });
   const exportButton = page.getByRole("button", { name: "Export", exact: true });
   const article = page.getByRole("article", { name: "X post content" });

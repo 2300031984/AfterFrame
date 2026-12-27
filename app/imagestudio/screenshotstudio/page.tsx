@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { brand } from "../../lib/brand";
-import { StudioWorkspace } from "./workspace";
+import { brand } from "../../../lib/brand";
+import { StudioWorkspace } from "../../studio/workspace";
 
 const description = "Frame, style, and export your screenshots on your device.";
 
 export const metadata: Metadata = {
-  alternates: { canonical: "/studio" },
+  alternates: { canonical: "/imagestudio/screenshotstudio" },
   title: brand.studio,
   description,
   other: { "page-type": "software", "site-kind": "software" },
